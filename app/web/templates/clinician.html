@@ -9,26 +9,25 @@
   x-init="init()"
   class="min-h-screen flex flex-col"
 >
-  <div class="max-w-[1280px] w-full mx-auto px-4 lg:px-6 pt-4 pb-10 flex-1 flex flex-col">
-    <!-- Top Header -->
-    <header class="flex flex-wrap items-center justify-between gap-3 pb-4 mb-6 border-b-2 border-mist">
-      <div class="flex items-center gap-3">
-        <a href="/{% if not demo_mode %}?demo=0{% endif %}" class="inline-flex items-center rounded-md" aria-label="rejoy home">
+  <div class="max-w-[1280px] w-full mx-auto px-3.5 sm:px-4 lg:px-6 pt-3.5 sm:pt-4 pb-10 flex-1 flex flex-col">
+    <!-- Top Header (phone-friendly wrap & badge) -->
+    <header class="flex flex-wrap items-center justify-between gap-2.5 sm:gap-3 pb-3.5 sm:pb-4 mb-5 sm:mb-6 border-b-2 border-mist">
+      <div class="flex flex-wrap items-center gap-2 sm:gap-3 min-w-0">
+        <a href="/{% if not demo_mode %}?demo=0{% endif %}" class="inline-flex items-center rounded-md flex-none" aria-label="rejoy home">
           {{ brand_lockup() }}
         </a>
-        <span class="text-small text-slate">·</span>
-        <span class="text-small font-semibold text-ink">{{ user.display_name }} · Clinician</span>
+        <span class="px-2.5 py-0.5 rounded-full bg-leaf-soft text-leaf-ink text-caption font-semibold whitespace-nowrap">{{ user.display_name }} · Clinician</span>
       </div>
 
-      <div class="flex items-center gap-3">
+      <div class="flex flex-wrap items-center gap-2 sm:gap-3">
         {% if demo_mode %}
-        <span class="inline-flex items-center gap-1.5 px-3 py-1 rounded-full bg-white border-2 border-mist text-caption text-slate">
-          <svg class="w-3.5 h-3.5" aria-hidden="true"><use href="#i-clock"/></svg>
+        <span class="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full bg-white border-2 border-mist text-[11px] sm:text-caption text-slate">
+          <svg class="w-3.5 h-3.5 flex-none" aria-hidden="true"><use href="#i-clock"/></svg>
           <span x-text="clockLabel()"></span>
-          <span>· Simulated</span>
+          <span class="hidden sm:inline">· Simulated</span>
         </span>
         {% endif %}
-        <a href="/{% if not demo_mode %}?demo=0{% endif %}" class="btn--link">Switch user</a>
+        <a href="/{% if not demo_mode %}?demo=0{% endif %}" class="btn--link text-small">Switch user</a>
       </div>
     </header>
 

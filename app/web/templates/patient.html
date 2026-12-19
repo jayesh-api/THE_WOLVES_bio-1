@@ -1,5 +1,6 @@
 {% extends "base.html" %}
 {% from "_macros.html" import brand_lockup, five_dots, puff_calm, sol_calm, sprout_proud %}
+{% from "_patient_nav.html" import patient_top_bar, patient_single_tray %}
 
 {% block title %}Rejoy — {{ initial.patient.name }}{% endblock %}
 
@@ -12,161 +13,72 @@
   <main
     id="main-content"
     class="flex-1 w-full mx-auto transition-all"
-    :class="isDesktopLayout() ? (isWideGrid() ? 'max-w-[1160px] px-4 md:px-6 pt-5 pb-12' : 'max-w-[540px] px-4 pt-5 pb-12') : (isDesktopPhonePreview() ? 'max-w-[430px] my-6 p-4 rejoy-phone-frame pb-4 relative overflow-hidden' : 'max-w-[430px] px-4 pt-4 pb-28')"
+    :class="isDesktopLayout() ? (isWideGrid() ? 'max-w-[1160px] px-4 md:px-6 pt-4 pb-28' : 'max-w-[540px] px-4 pt-4 pb-28') : (isDesktopPhonePreview() ? 'max-w-[430px] my-6 p-4 rejoy-phone-frame pb-4 relative overflow-hidden' : 'max-w-[430px] px-4 pt-3.5 pb-28')"
   >
-    <!-- Top Bar -->
-    <header class="mb-6">
-      <div class="flex flex-wrap items-center justify-between gap-2 pb-4 border-b-2 border-mist mb-4">
-        <div class="flex flex-wrap items-center gap-2.5">
-          <a href="/{% if not demo_mode %}?demo=0{% endif %}" class="inline-flex items-center rounded-md focus-visible:outline-sky-ink" aria-label="rejoy home">
-            {{ brand_lockup() }}
-          </a>
-          <nav aria-label="Patient pages" class="inline-flex items-center gap-1 bg-white border-2 border-mist rounded-full p-0.5">
-            <a href="/patient{% if not demo_mode %}?demo=0{% endif %}" class="px-2.5 py-1 rounded-full text-caption font-semibold bg-ink text-oat on-ink" x-text="t('nav_plan')">Plan</a>
-            <a href="/medications{% if not demo_mode %}?demo=0{% endif %}" class="px-2.5 py-1 rounded-full text-caption font-semibold text-slate hover:text-ink inline-flex items-center gap-1">
-              <svg class="w-3.5 h-3.5" aria-hidden="true"><use href="#i-pill"/></svg>
-              <span x-text="t('nav_meds')">Medications</span>
-            </a>
-            <a href="/shop{% if not demo_mode %}?demo=0{% endif %}" class="px-2.5 py-1 rounded-full text-caption font-semibold text-slate hover:text-ink inline-flex items-center gap-1">
-              <svg class="w-3.5 h-3.5" aria-hidden="true"><use href="#i-shopping-bag"/></svg>
-              <span x-text="t('nav_shop')">Shop</span>
-            </a>
-          </nav>
+    {{ patient_top_bar(demo_mode=demo_mode) }}
+
+    <!-- Mobile / Phone Header Summary (phone-optimized art + clean spacing) -->
+    <header class="mb-5" x-show="!isDesktopLayout()">
+      <div class="flex items-start justify-between gap-2.5">
+        <div class="min-w-0">
+          <h1 class="text-h1 font-display font-semibold text-ink leading-tight" x-text="greetingText()">Hello, {{ initial.patient.name }}</h1>
+          <p class="text-small text-slate mt-1">
+            <span x-text="t('appt_in')">Appointment in</span> <span x-text="data.patient.days_until_appointment"></span> <span x-text="t('days')">days</span>
+          </p>
         </div>
-
-        <div class="flex flex-wrap items-center gap-2">
-          <!-- Multi-language Toggle (EN / हिं / म) -->
-          <div class="inline-flex items-center bg-white border-2 border-mist rounded-full p-0.5" role="group" aria-label="Language">
-            <template x-for="opt in langChoices" :key="opt.code">
-              <button
-                type="button"
-                @click="setLanguage(opt.code)"
-                :aria-pressed="language === opt.code"
-                class="min-h-[34px] px-2.5 rounded-full text-caption font-semibold transition-colors"
-                :class="language === opt.code ? 'bg-evergreen text-oat' : 'text-slate hover:text-ink'"
-                x-text="opt.short"
-              ></button>
-            </template>
-          </div>
-
-          <!-- Session / Care Notification Bell -->
-          <button
-            type="button"
-            @click="notifDrawerOpen = true"
-            class="btn btn--soft min-h-[40px] px-3 text-caption relative"
-            :aria-label="t('alerts')"
-          >
-            <svg class="w-3.5 h-3.5" aria-hidden="true"><use href="#i-bell"/></svg>
-            <span class="hidden sm:inline" x-text="t('alerts')">Alerts</span>
-            <span
-              x-show="(notifs.unread_count || 0) > 0"
-              class="min-w-[18px] h-[18px] px-1 rounded-full bg-coral text-white text-[11px] font-semibold inline-flex items-center justify-center tabular-nums"
-              x-text="notifs.unread_count"
-            ></span>
-          </button>
-
-          <!-- Desktop / Phone preview toggle (visible on md+ screens) -->
-          <div class="hidden md:inline-flex items-center bg-white border-2 border-mist rounded-full p-0.5" role="group" aria-label="Preview layout">
-            <button
-              type="button"
-              @click="setLayoutPreference('desktop')"
-              :aria-pressed="effectiveLayout() === 'desktop'"
-              class="min-h-[38px] px-3 rounded-full text-caption font-semibold inline-flex items-center gap-1.5 transition-colors"
-              :class="effectiveLayout() === 'desktop' ? 'bg-ink text-oat on-ink' : 'text-slate'"
-            >
-              <svg class="w-3.5 h-3.5" aria-hidden="true"><use href="#i-monitor"/></svg>
-              <span x-text="t('desktop')">Desktop</span>
-            </button>
-            <button
-              type="button"
-              @click="setLayoutPreference('phone')"
-              :aria-pressed="effectiveLayout() === 'phone'"
-              class="min-h-[38px] px-3 rounded-full text-caption font-semibold inline-flex items-center gap-1.5 transition-colors"
-              :class="effectiveLayout() === 'phone' ? 'bg-ink text-oat on-ink' : 'text-slate'"
-            >
-              <svg class="w-3.5 h-3.5" aria-hidden="true"><use href="#i-smartphone"/></svg>
-              <span x-text="t('phone')">Phone</span>
-            </button>
-          </div>
-
-          <button
-            type="button"
-            @click="settingsOpen = true"
-            class="btn btn--soft min-h-[40px] px-3 text-caption"
-          >
-            <svg class="w-3.5 h-3.5" aria-hidden="true"><use href="#i-settings"/></svg>
-            <span x-text="t('settings')">Settings</span>
-          </button>
-
-          {% if demo_mode %}
-          <span class="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full bg-white border-2 border-mist text-caption text-slate">
-            <svg class="w-3.5 h-3.5 flex-none" aria-hidden="true"><use href="#i-clock"/></svg>
-            <span x-text="clockLabel()"></span>
-            <span>· <span x-text="t('simulated')">Simulated</span></span>
-          </span>
-          {% endif %}
-          <a href="/{% if not demo_mode %}?demo=0{% endif %}" class="btn--link" x-text="t('switch_user')">Switch user</a>
-        </div>
-      </div>
-
-      <!-- Mobile / Phone Header Summary (shown when not in desktop split layout) -->
-      <div x-show="!isDesktopLayout()">
-        <div class="flex items-start justify-between gap-2">
-          <div>
-            <h1 class="text-h1 font-display font-semibold text-ink" x-text="greetingText()">Hello, {{ initial.patient.name }}</h1>
-            <p class="text-small text-slate mt-1">
-              <span x-text="t('appt_in')">Appointment in</span> <span x-text="data.patient.days_until_appointment"></span> <span x-text="t('days')">days</span>
-            </p>
-          </div>
+        <div class="flex items-center gap-1.5 flex-none">
           <button
             type="button"
             @click="speakSummary()"
-            class="btn btn--soft min-h-[40px] px-3 text-caption flex-none"
+            class="w-10 h-10 rounded-full bg-white border-2 border-mist flex items-center justify-center text-evergreen"
             :aria-label="t('read_aloud')"
           >
-            <svg class="w-4 h-4 text-evergreen" aria-hidden="true"><use href="#i-volume"/></svg>
-            <span x-text="speaking ? t('stop_audio') : t('read_aloud')">Listen</span>
+            <svg class="w-4 h-4" aria-hidden="true"><use href="#i-volume"/></svg>
           </button>
+          <div x-show="!data.red_flag_active && data.summary.discomfort === 0" class="flex-none">
+            {{ sprout_proud(52, "mobile-sprout", 4) }}
+          </div>
+        </div>
+      </div>
+
+      <!-- 5-segment Progress Ring + Rhythm Dots -->
+      <div class="mt-3.5 bg-white rounded-lg p-3.5 sm:p-4 relative overflow-hidden">
+        <div class="flex items-center gap-3.5">
+          <div
+            class="relative w-20 h-20 sm:w-24 sm:h-24 flex-none flex items-center justify-center"
+            role="img"
+            :aria-label="`${data.summary.completed} of ${data.summary.total_sessions} sessions confirmed complete`"
+          >
+            <svg class="w-20 h-20 sm:w-24 sm:h-24 -rotate-90" viewBox="0 0 100 100" aria-hidden="true">
+              <template x-for="(seg, idx) in ringSegments()" :key="idx">
+                <circle
+                  cx="50"
+                  cy="50"
+                  r="40"
+                  fill="none"
+                  stroke-width="10"
+                  stroke-linecap="round"
+                  :stroke="seg.filled ? '#0E6B54' : '#E8EAF1'"
+                  :stroke-dasharray="`${seg.arc} 251.33`"
+                  :stroke-dashoffset="-seg.offset"
+                />
+              </template>
+            </svg>
+            <span class="absolute font-display font-semibold text-h2 sm:text-h1 text-ink tabular-nums" x-text="`${data.summary.completed}/${data.summary.total_sessions}`"></span>
+          </div>
+          <div class="min-w-0 flex-1">
+            <p class="text-small sm:text-body font-semibold text-ink leading-snug">
+              <span x-text="data.summary.completed"></span> / <span x-text="data.summary.total_sessions"></span> <span x-text="t('sessions_confirmed')">sessions confirmed complete</span>
+            </p>
+            <p class="text-caption sm:text-small text-slate mt-1" x-text="t('completion_disclaimer')">
+              Completion shows adherence, not recovery. Your clinician reviews your progress.
+            </p>
+          </div>
         </div>
 
-        <!-- 5-segment Progress Ring + Rhythm Dots -->
-        <div class="mt-4 bg-white rounded-lg p-4 relative overflow-hidden">
-          <div class="flex items-center gap-4">
-            <div
-              class="relative w-24 h-24 flex-none flex items-center justify-center"
-              role="img"
-              :aria-label="`${data.summary.completed} of ${data.summary.total_sessions} sessions confirmed complete`"
-            >
-              <svg class="w-24 h-24 -rotate-90" viewBox="0 0 100 100" aria-hidden="true">
-                <template x-for="(seg, idx) in ringSegments()" :key="idx">
-                  <circle
-                    cx="50"
-                    cy="50"
-                    r="40"
-                    fill="none"
-                    stroke-width="10"
-                    stroke-linecap="round"
-                    :stroke="seg.filled ? '#0E6B54' : '#E8EAF1'"
-                    :stroke-dasharray="`${seg.arc} 251.33`"
-                    :stroke-dashoffset="-seg.offset"
-                  />
-                </template>
-              </svg>
-              <span class="absolute font-display font-semibold text-h1 text-ink tabular-nums" x-text="`${data.summary.completed}/${data.summary.total_sessions}`"></span>
-            </div>
-            <div class="min-w-0 flex-1">
-              <p class="text-body font-semibold text-ink leading-snug">
-                <span x-text="data.summary.completed"></span> / <span x-text="data.summary.total_sessions"></span> <span x-text="t('sessions_confirmed')">sessions confirmed complete</span>
-              </p>
-              <p class="text-small text-slate mt-1" x-text="t('completion_disclaimer')">
-                Completion shows adherence, not recovery. Your clinician reviews your progress.
-              </p>
-            </div>
-          </div>
-
-          <!-- Weekly Rhythm Strip -->
-          <div class="mt-3 pt-3 border-t-2 border-mist flex items-center justify-between gap-2">
-            <span class="text-caption font-semibold text-slate" x-text="t('this_week')">This week</span>
+        <!-- Weekly Rhythm Strip -->
+        <div class="mt-3 pt-3 border-t-2 border-mist flex items-center justify-between gap-2">
+          <span class="text-caption font-semibold text-slate" x-text="t('this_week')">This week</span>
             <div class="flex items-center gap-2">
               <template x-for="sess in data.sessions" :key="'mr-' + sess.planned_session_id">
                 <div class="flex flex-col items-center gap-0.5">
@@ -313,42 +225,22 @@
             </template>
           </div>
         </template>
-
-        {% if demo_mode %}
-        {# Desktop Demo Tools card in left rail #}
-        <div class="bg-mist rounded-lg p-4 space-y-3">
-          <div class="flex items-center justify-between">
-            <span class="inline-flex items-center gap-2 text-small font-semibold text-ink">
-              <svg class="w-4 h-4 text-slate" aria-hidden="true"><use href="#i-wrench"/></svg>
-              <span>Demo tools</span>
-            </span>
-            <button type="button" @click="demoSheetOpen = true" class="btn--link min-h-[36px]">All controls</button>
-          </div>
-          <div class="grid grid-cols-2 gap-2">
-            <button type="button" @click="simRunMeeraFull()" class="btn btn--primary col-span-2 min-h-[44px] text-small">Run full Meera scenario</button>
-            <button type="button" @click="simAdvanceEod()" class="btn btn--soft bg-white min-h-[44px] text-caption px-2">Advance to end of day</button>
-            <button type="button" @click="openResetModal()" class="btn btn--careful min-h-[44px] text-caption px-2">Reset demo data</button>
-          </div>
-          <p x-show="scenarioStatus" class="bg-white rounded-md p-2.5 text-caption text-ink" x-text="scenarioStatus"></p>
-        </div>
-        {% endif %}
       </aside>
 
       <!-- MAIN / RIGHT WORKSPACE (7 cols on wide Desktop, full width otherwise) -->
-      <div :class="isWideGrid() ? 'col-span-7 space-y-5 min-w-0' : 'space-y-5'">
-        <!-- Desktop Tab Navigation Bar -->
-        <nav
-          x-show="isDesktopLayout()"
-          x-cloak
-          aria-label="Desktop sections"
-          class="bg-white rounded-full p-1.5 inline-flex items-center gap-1"
+      <div :class="isWideGrid() ? 'col-span-7 space-y-5 min-w-0' : 'space-y-4'">
+        <!-- In-page Week View Switcher (Plan / Log Session / Updates) -->
+        <div
+          role="tablist"
+          aria-label="Session workspace view"
+          class="bg-white rounded-full p-1 inline-flex items-center gap-1 border border-mist"
         >
           <button
             type="button"
             @click="switchTab('plan')"
             :aria-current="tab === 'plan' ? 'page' : null"
-            class="min-h-[44px] px-5 rounded-full flex items-center gap-2 text-small font-semibold transition-colors"
-            :class="tab === 'plan' ? 'bg-ink text-oat on-ink' : 'text-slate hover:text-ink'"
+            class="min-h-[38px] px-4 rounded-full flex items-center gap-1.5 text-small font-semibold transition-colors"
+            :class="tab === 'plan' ? 'bg-evergreen text-oat' : 'text-slate hover:text-ink'"
           >
             <svg class="w-4 h-4" aria-hidden="true"><use href="#i-calendar-days"/></svg>
             <span x-text="t('nav_plan')">Plan</span>
@@ -357,8 +249,8 @@
             type="button"
             @click="switchTab('log')"
             :aria-current="tab === 'log' ? 'page' : null"
-            class="min-h-[44px] px-5 rounded-full flex items-center gap-2 text-small font-semibold transition-colors"
-            :class="tab === 'log' ? 'bg-ink text-oat on-ink' : 'text-slate hover:text-ink'"
+            class="min-h-[38px] px-4 rounded-full flex items-center gap-1.5 text-small font-semibold transition-colors"
+            :class="tab === 'log' ? 'bg-evergreen text-oat' : 'text-slate hover:text-ink'"
           >
             <svg class="w-4 h-4" aria-hidden="true"><use href="#i-square-pen"/></svg>
             <span x-text="t('nav_log')">Log</span>
@@ -367,19 +259,19 @@
             type="button"
             @click="switchTab('updates')"
             :aria-current="tab === 'updates' ? 'page' : null"
-            class="min-h-[44px] px-5 rounded-full flex items-center gap-2 text-small font-semibold transition-colors"
-            :class="tab === 'updates' ? 'bg-ink text-oat on-ink' : 'text-slate hover:text-ink'"
+            class="min-h-[38px] px-4 rounded-full flex items-center gap-1.5 text-small font-semibold transition-colors"
+            :class="tab === 'updates' ? 'bg-evergreen text-oat' : 'text-slate hover:text-ink'"
           >
-            <svg class="w-4 h-4" aria-hidden="true"><use href="#i-bell"/></svg>
+            <svg class="w-4 h-4" aria-hidden="true"><use href="#i-circle-help"/></svg>
             <span x-text="t('nav_updates')">Updates</span>
             <span
               x-show="updatesBadge() > 0"
-              class="min-w-[20px] h-5 px-1.5 rounded-full text-caption font-semibold inline-flex items-center justify-center tabular-nums"
+              class="min-w-[18px] h-[18px] px-1 rounded-full text-[11px] font-semibold inline-flex items-center justify-center tabular-nums"
               :class="tab === 'updates' ? 'bg-oat text-ink' : 'bg-ink text-oat'"
               x-text="updatesBadge()"
             ></span>
           </button>
-        </nav>
+        </div>
 
         <!-- Fixed Red-flag Safety Panel (pinned while active) -->
         <template x-if="data.red_flag_active && (tab === 'plan' || tab === 'updates')">
@@ -919,66 +811,22 @@
       </div>
     </div>
 
-    {% if demo_mode %}
-    <div x-show="!isDesktopLayout()" class="mt-6 flex justify-center">
-      <button type="button" @click="demoSheetOpen = true" class="btn btn--soft">
-        <svg class="w-4 h-4" aria-hidden="true"><use href="#i-wrench"/></svg>
-        <span>Demo tools</span>
-      </button>
-    </div>
-    {% endif %}
-
     <!-- Legal footer -->
     <footer class="mt-8 pt-4 border-t-2 border-mist flex flex-col items-center gap-3 text-center text-caption text-slate">
       {{ five_dots() }}
       <span>Simulated data. Not a medical device.</span>
     </footer>
 
-    <!-- Phone Preview Docked Tab Bar (inside phone frame when previewing Phone on Desktop) -->
-    <nav
-      x-show="isDesktopPhonePreview()"
-      x-cloak
-      aria-label="Phone preview navigation"
-      class="mt-4 -mx-4 -mb-4 bg-oat border-t-2 border-mist h-16 px-3 grid grid-cols-3 items-center gap-2"
-    >
-      <button
-        type="button"
-        @click="switchTab('plan')"
-        :aria-current="tab === 'plan' ? 'page' : null"
-        class="h-10 rounded-full flex items-center justify-center gap-1.5 text-small font-semibold transition-colors"
-        :class="tab === 'plan' ? 'bg-ink text-oat on-ink' : 'text-slate'"
-      >
-        <svg class="w-4 h-4 flex-none" aria-hidden="true"><use href="#i-calendar-days"/></svg>
-        <span x-text="t('nav_plan')">Plan</span>
-      </button>
-      <button
-        type="button"
-        @click="switchTab('log')"
-        :aria-current="tab === 'log' ? 'page' : null"
-        class="h-10 rounded-full flex items-center justify-center gap-1.5 text-small font-semibold transition-colors"
-        :class="tab === 'log' ? 'bg-ink text-oat on-ink' : 'text-slate'"
-      >
-        <svg class="w-4 h-4 flex-none" aria-hidden="true"><use href="#i-square-pen"/></svg>
-        <span x-text="t('nav_log')">Log</span>
-      </button>
-      <button
-        type="button"
-        @click="switchTab('updates')"
-        :aria-current="tab === 'updates' ? 'page' : null"
-        class="h-10 rounded-full flex items-center justify-center gap-1.5 text-small font-semibold transition-colors"
-        :class="tab === 'updates' ? 'bg-ink text-oat on-ink' : 'text-slate'"
-      >
-        <svg class="w-4 h-4 flex-none" aria-hidden="true"><use href="#i-bell"/></svg>
-        <span x-text="t('nav_updates')">Updates</span>
-        <span
-          x-show="updatesBadge() > 0"
-          class="min-w-[20px] h-5 px-1.5 rounded-full text-caption font-semibold inline-flex items-center justify-center tabular-nums"
-          :class="tab === 'updates' ? 'bg-oat text-ink' : 'bg-ink text-oat'"
-          x-text="updatesBadge()"
-        ></span>
-      </button>
-    </nav>
+    <!-- Phone Preview Docked Single Tray (inside phone frame) -->
+    <template x-if="isDesktopPhonePreview()">
+      {{ patient_single_tray("plan", demo_mode) }}
+    </template>
   </main>
+
+  <!-- Single Unified Tray: Plan · Medications · Shop · Settings -->
+  <template x-if="!isDesktopPhonePreview()">
+    {{ patient_single_tray("plan", demo_mode) }}
+  </template>
 
   <!-- Toast -->
   <div
@@ -986,64 +834,13 @@
     x-cloak
     role="status"
     aria-live="polite"
-    class="fixed bottom-20 lg:bottom-6 left-1/2 -translate-x-1/2 z-40 max-w-[390px] w-[calc(100%-32px)] bg-ink text-oat rounded-lg px-4 py-3 flex items-center justify-between gap-3 anim-fade on-ink"
+    class="fixed bottom-20 left-1/2 -translate-x-1/2 z-40 max-w-[390px] w-[calc(100%-32px)] bg-ink text-oat rounded-lg px-4 py-3 flex items-center justify-between gap-3 anim-fade on-ink"
   >
     <span class="text-small font-medium" x-text="toast"></span>
     <button type="button" @click="toast = ''" aria-label="Dismiss notification" class="w-10 h-10 flex items-center justify-center rounded-full text-oat">
       <svg class="w-4 h-4" aria-hidden="true"><use href="#i-x"/></svg>
     </button>
   </div>
-
-  <!-- Fixed Mobile Bottom Tab Bar (when in Phone mode on narrow viewports < 768px) -->
-  <nav
-    x-show="showFixedMobileTabBar()"
-    x-cloak
-    aria-label="Main"
-    class="fixed bottom-0 inset-x-0 z-30 bg-oat border-t-2 border-mist"
-    style="padding-bottom: env(safe-area-inset-bottom, 0px);"
-  >
-    <div class="max-w-[430px] mx-auto h-16 px-3 grid grid-cols-3 items-center gap-2">
-      <button
-        type="button"
-        @click="switchTab('plan')"
-        :aria-current="tab === 'plan' ? 'page' : null"
-        class="h-10 rounded-full flex items-center justify-center gap-1.5 text-small font-semibold transition-colors"
-        :class="tab === 'plan' ? 'bg-ink text-oat on-ink' : 'text-slate'"
-      >
-        <svg class="w-4 h-4 flex-none" aria-hidden="true"><use href="#i-calendar-days"/></svg>
-        <span>Plan</span>
-      </button>
-
-      <button
-        type="button"
-        @click="switchTab('log')"
-        :aria-current="tab === 'log' ? 'page' : null"
-        class="h-10 rounded-full flex items-center justify-center gap-1.5 text-small font-semibold transition-colors"
-        :class="tab === 'log' ? 'bg-ink text-oat on-ink' : 'text-slate'"
-      >
-        <svg class="w-4 h-4 flex-none" aria-hidden="true"><use href="#i-square-pen"/></svg>
-        <span>Log</span>
-      </button>
-
-      <button
-        type="button"
-        @click="switchTab('updates')"
-        :aria-current="tab === 'updates' ? 'page' : null"
-        :aria-label="updatesBadge() > 0 ? `Updates, ${updatesBadge()} new` : 'Updates'"
-        class="h-10 rounded-full flex items-center justify-center gap-1.5 text-small font-semibold transition-colors"
-        :class="tab === 'updates' ? 'bg-ink text-oat on-ink' : 'text-slate'"
-      >
-        <svg class="w-4 h-4 flex-none" aria-hidden="true"><use href="#i-bell"/></svg>
-        <span>Updates</span>
-        <span
-          x-show="updatesBadge() > 0"
-          class="min-w-[20px] h-5 px-1.5 rounded-full text-caption font-semibold inline-flex items-center justify-center tabular-nums"
-          :class="tab === 'updates' ? 'bg-oat text-ink' : 'bg-ink text-oat'"
-          x-text="updatesBadge()"
-        ></span>
-      </button>
-    </div>
-  </nav>
 
   <!-- Session Detail Sheet -->
   <div
@@ -1087,235 +884,7 @@
     </div>
   </div>
 
-  <!-- Patient Settings Sheet / Modal -->
-  <div
-    x-show="settingsOpen"
-    x-cloak
-    @keydown.escape.window="settingsOpen = false"
-    class="fixed inset-0 z-50 flex items-end md:items-center justify-center bg-ink/60 anim-fade"
-    role="dialog"
-    aria-modal="true"
-    aria-labelledby="settings-sheet-title"
-  >
-    <div class="w-full max-w-[460px] bg-oat rounded-t-xl md:rounded-xl p-5 space-y-5 max-h-[85vh] overflow-y-auto anim-slide" @click.outside="settingsOpen = false">
-      <div class="w-10 h-1 bg-mist rounded-full mx-auto md:hidden" aria-hidden="true"></div>
-      <div class="flex items-start justify-between gap-2">
-        <div>
-          <p class="text-caption text-slate" x-text="`${data.patient.name} · Patient settings`"></p>
-          <h2 id="settings-sheet-title" class="font-display font-semibold text-h2 text-ink">Settings</h2>
-        </div>
-        <button type="button" @click="settingsOpen = false" aria-label="Close settings" class="w-12 h-12 rounded-full bg-white flex items-center justify-center text-ink">
-          <svg class="w-5 h-5" aria-hidden="true"><use href="#i-x"/></svg>
-        </button>
-      </div>
-
-      <!-- Multi-Language Setting -->
-      <fieldset class="border-0 p-0 m-0 space-y-2">
-        <legend class="block text-small font-semibold text-ink" x-text="t('lang_label')">Language</legend>
-        <p class="text-caption text-slate" x-text="t('lang_desc')">Switch labels and voice recognition between English, Hindi, and Marathi.</p>
-        <div class="grid grid-cols-3 gap-2">
-          <template x-for="opt in langChoices" :key="'set-' + opt.code">
-            <button
-              type="button"
-              @click="setLanguage(opt.code)"
-              class="min-h-[48px] px-3 rounded-md border-2 text-small font-semibold transition-colors"
-              :class="language === opt.code ? 'bg-ink text-oat border-ink on-ink' : 'bg-white text-ink border-mist hover:border-ink'"
-              x-text="opt.label"
-            ></button>
-          </template>
-        </div>
-      </fieldset>
-
-      <!-- Display Layout Option (Auto | Desktop version | Phone version) -->
-      <fieldset class="border-0 p-0 m-0 space-y-2.5">
-        <legend class="block text-small font-semibold text-ink">Display version</legend>
-        <p class="text-caption text-slate">Choose how Rejoy arranges your plan and log on this device.</p>
-        <div class="space-y-2" role="radiogroup" aria-label="Display version">
-          <template x-for="opt in layoutOptions" :key="opt.value">
-            <button
-              type="button"
-              role="radio"
-              :aria-checked="layoutPreference === opt.value"
-              @click="setLayoutPreference(opt.value)"
-              class="w-full min-h-[64px] p-3 rounded-md border-2 text-left flex items-center justify-between gap-3 transition-transform active:scale-[0.98]"
-              :class="layoutPreference === opt.value ? 'bg-ink text-oat border-ink on-ink' : 'bg-white text-ink border-mist hover:border-ink'"
-            >
-              <span class="flex items-center gap-3">
-                <span
-                  class="w-10 h-10 rejoy-pebble flex items-center justify-center flex-none"
-                  :class="layoutPreference === opt.value ? 'bg-oat text-ink' : opt.tint"
-                  aria-hidden="true"
-                >
-                  <svg class="w-4 h-4"><use :href="`#i-${opt.icon}`"/></svg>
-                </span>
-                <span>
-                  <span class="block text-small font-semibold" x-text="opt.label"></span>
-                  <span class="block text-caption" :class="layoutPreference === opt.value ? 'text-oat/80' : 'text-slate'" x-text="opt.desc"></span>
-                </span>
-              </span>
-              <svg x-show="layoutPreference === opt.value" class="w-5 h-5 text-oat flex-none" aria-hidden="true"><use href="#i-check"/></svg>
-            </button>
-          </template>
-        </div>
-      </fieldset>
-
-      <!-- Read-only Plan & Account Details -->
-      <div class="bg-white rounded-lg p-4 space-y-2">
-        <p class="text-small font-semibold text-ink">Care plan details</p>
-        <div class="text-small text-slate space-y-1">
-          <p>Clinician: <span class="text-ink font-medium">Dr. Rao</span></p>
-          <p>Appointment: <span class="text-ink font-medium" x-text="formatDayHeader(data.patient.appointment_date)"></span></p>
-        </div>
-        <p class="text-caption text-slate pt-1 border-t border-mist">
-          Treatment changes are made by your clinician.
-        </p>
-      </div>
-
-      <div class="flex gap-3">
-        <a href="/{% if not demo_mode %}?demo=0{% endif %}" class="btn btn--secondary flex-1">Switch user</a>
-        <button type="button" @click="settingsOpen = false" class="btn btn--primary flex-1">Done</button>
-      </div>
-    </div>
-  </div>
-
-  <!-- Session Miss / Forgot-to-Log Notification Drawer -->
-  <div
-    x-show="notifDrawerOpen"
-    x-cloak
-    @keydown.escape.window="notifDrawerOpen = false"
-    class="fixed inset-0 z-50 flex justify-end bg-ink/50 anim-fade"
-    role="dialog"
-    aria-modal="true"
-    aria-labelledby="notif-drawer-title"
-  >
-    <div class="w-full max-w-[420px] bg-oat h-full p-5 overflow-y-auto space-y-4" @click.outside="notifDrawerOpen = false">
-      <div class="flex items-center justify-between border-b-2 border-mist pb-3">
-        <div>
-          <h2 id="notif-drawer-title" class="font-display font-semibold text-h2 text-ink" x-text="t('notif_title')">Session &amp; Care Alerts</h2>
-          <p class="text-caption text-slate" x-text="`${notifs.counts ? notifs.counts.session_alerts : 0} session · ${notifs.counts ? notifs.counts.medication_alerts : 0} medication`"></p>
-        </div>
-        <button type="button" @click="notifDrawerOpen = false" aria-label="Close alerts" class="w-10 h-10 rounded-full bg-white flex items-center justify-center text-ink">
-          <svg class="w-4 h-4" aria-hidden="true"><use href="#i-x"/></svg>
-        </button>
-      </div>
-
-      <!-- Browser Push Notification Opt-in -->
-      <div class="bg-white rounded-lg p-3.5 border border-mist flex items-center justify-between gap-2">
-        <span class="text-caption text-slate" x-text="browserNotifState === 'granted' ? t('notif_browser_on') : 'Get desktop alerts for missed/unlogged sessions'"></span>
-        <button
-          type="button"
-          @click="enableBrowserNotifications()"
-          class="btn btn--soft min-h-[36px] px-3 text-caption flex-none"
-          :disabled="browserNotifState === 'granted' || browserNotifState === 'unsupported'"
-          x-text="browserNotifState === 'granted' ? 'On' : t('notif_browser_btn')"
-        ></button>
-      </div>
-
-      <template x-if="(notifs.notifications || []).length === 0">
-        <p class="bg-white rounded-lg p-4 text-small text-slate" x-text="t('notif_empty')"></p>
-      </template>
-
-      <div class="space-y-3">
-        <template x-for="n in (notifs.notifications || [])" :key="n.id">
-          <div class="bg-white rounded-lg p-4 border-2 space-y-2.5" :class="n.severity === 'alert' ? 'border-coral' : (n.severity === 'warning' ? 'border-sun' : 'border-sky')">
-            <div class="flex items-start justify-between gap-2">
-              <p class="text-small font-semibold text-ink" x-text="n.title"></p>
-              <button type="button" @click="speakText(`${n.title}. ${n.body}`)" class="w-8 h-8 rounded-full bg-oat flex items-center justify-center text-evergreen flex-none" :aria-label="t('read_aloud')">
-                <svg class="w-3.5 h-3.5" aria-hidden="true"><use href="#i-volume"/></svg>
-              </button>
-            </div>
-            <p class="text-caption text-slate" x-text="n.body"></p>
-            <div class="flex flex-wrap items-center justify-between gap-2 pt-1">
-              <button
-                type="button"
-                @click="handleAlertAction(n)"
-                class="btn btn--primary min-h-[36px] px-3 text-caption"
-                x-text="n.category === 'medication' ? t('notif_open_meds') : t('notif_log_now')"
-              ></button>
-              <button type="button" @click="dismissNotif(n.id)" class="text-caption text-slate hover:text-ink" x-text="t('notif_dismiss')"></button>
-            </div>
-          </div>
-        </template>
-      </div>
-    </div>
-  </div>
-
-  {% if demo_mode %}
-  <!-- Demo Tools Sheet -->
-  <div
-    x-show="demoSheetOpen"
-    x-cloak
-    @keydown.escape.window="demoSheetOpen = false"
-    class="fixed inset-0 z-50 flex items-end lg:items-center justify-center bg-ink/60 anim-fade"
-    role="dialog"
-    aria-modal="true"
-    aria-labelledby="demo-sheet-title"
-  >
-    <div class="w-full max-w-[460px] bg-oat rounded-t-xl lg:rounded-xl p-5 space-y-4 max-h-[85vh] overflow-y-auto anim-slide" @click.outside="demoSheetOpen = false">
-      <div class="w-10 h-1 bg-mist rounded-full mx-auto lg:hidden" aria-hidden="true"></div>
-      <div class="flex items-start justify-between gap-2">
-        <div>
-          <p class="text-caption text-slate">Demo tools. Not part of the product.</p>
-          <h2 id="demo-sheet-title" class="font-display font-semibold text-h2 text-ink">Simulation controls</h2>
-        </div>
-        <button type="button" @click="demoSheetOpen = false" aria-label="Close demo tools" class="w-12 h-12 rounded-full bg-white flex items-center justify-center text-ink">
-          <svg class="w-5 h-5" aria-hidden="true"><use href="#i-x"/></svg>
-        </button>
-      </div>
-
-      <p class="text-small text-slate" x-text="`Simulated clock: ${formatFullClock()}`"></p>
-      <div class="sr-only" aria-live="polite" x-text="scenarioStatus"></div>
-      <p x-show="scenarioStatus" class="bg-white rounded-md p-3 text-small text-ink" x-text="scenarioStatus"></p>
-
-      <div>
-        <p class="text-caption font-semibold text-slate mb-1.5">Switch user</p>
-        <div class="grid grid-cols-2 gap-2">
-          <button type="button" @click="switchDemoUser('user-meera')" class="btn btn--soft bg-white text-small px-2">Meera</button>
-          <button type="button" @click="switchDemoUser('user-arjun')" class="btn btn--soft bg-white text-small px-2">Arjun</button>
-          <button type="button" @click="switchDemoUser('user-sana')" class="btn btn--soft bg-white text-small px-2">Sana</button>
-          <button type="button" @click="switchDemoUser('clinician-rao')" class="btn btn--soft bg-white text-small px-2">Dr. Rao</button>
-        </div>
-      </div>
-
-      <div class="grid grid-cols-2 gap-2">
-        <button type="button" @click="simMeeraStep1()" class="btn btn--soft text-small px-3">Phone uploads Mon twice</button>
-        <button type="button" @click="simMeeraStep2()" class="btn btn--soft text-small px-3">Meera reports Tue pain</button>
-        <button type="button" @click="simRunMeeraFull()" class="btn btn--primary col-span-2 text-small">Run full Meera scenario</button>
-        <button type="button" @click="simAdvanceEod()" class="btn btn--soft text-small px-3">Advance to end of day</button>
-        <button type="button" @click="simSweep()" class="btn btn--soft text-small px-3">Run sweep now</button>
-        <button type="button" @click="openResetModal()" class="btn btn--careful col-span-2 text-small">Reset demo data</button>
-      </div>
-
-      <div class="flex items-end gap-2 pt-1">
-        <div class="flex-1">
-          <label for="p-sim-clock" class="block text-caption font-semibold text-slate mb-1">Set clock (IST)</label>
-          <input id="p-sim-clock" type="datetime-local" x-model="clockDraft" class="field-input min-h-[48px] py-2 text-small">
-        </div>
-        <button type="button" @click="simSetClock()" class="btn btn--secondary min-h-[48px] text-small">Set</button>
-      </div>
-    </div>
-  </div>
-
-  <!-- Reset Confirmation Dialog -->
-  <div
-    x-show="resetConfirmOpen"
-    x-cloak
-    @keydown.escape.window="resetConfirmOpen = false"
-    class="fixed inset-0 z-50 flex items-center justify-center p-4 bg-ink/60 anim-fade"
-    role="dialog"
-    aria-modal="true"
-    aria-labelledby="reset-dlg-title"
-  >
-    <div class="w-full max-w-[390px] bg-oat rounded-xl p-6 space-y-4">
-      <h2 id="reset-dlg-title" class="font-display font-semibold text-h2 text-ink">Reset demo data?</h2>
-      <p class="text-body text-ink">This restores the seeded week. Saved public source copies are kept.</p>
-      <div class="flex gap-3">
-        <button type="button" @click="resetConfirmOpen = false" class="btn btn--secondary flex-1" x-ref="keepBtn">Keep current data</button>
-        <button type="button" @click="simReset()" class="btn btn--careful flex-1">Reset demo data</button>
-      </div>
-    </div>
-  </div>
-  {% endif %}
+  {% include "_patient_settings_modal.html" %}
 </div>
 {% include "_voice_assistant.html" %}
 
@@ -1323,18 +892,13 @@
 <script>
   function patientApp() {
     const initial = JSON.parse(document.getElementById('initial-patient-data').textContent);
+    const shell = window.rejoyShellMixin(initial, async function () {
+      await this.refreshWeek();
+    });
     return {
+      ...shell,
       data: initial,
-      notifs: initial.notifications || { unread_count: 0, counts: { session_alerts: 0, medication_alerts: 0 }, notifications: [] },
       tab: 'plan',
-      layoutPreference: (initial.preferences && initial.preferences.layout) || 'auto',
-      language: (window.rejoyGetSavedLang && window.rejoyGetSavedLang(initial.preferences && initial.preferences.language)) || 'en',
-      langChoices: [
-        { code: 'en', short: 'EN', label: 'English' },
-        { code: 'hi', short: 'हिं', label: 'हिन्दी (Hindi)' },
-        { code: 'mr', short: 'म', label: 'मराठी (Marathi)' }
-      ],
-      windowWidth: window.innerWidth,
       loading: false,
       loadError: false,
       submitting: false,
@@ -1342,25 +906,11 @@
       formError: '',
       logResult: null,
       detailSession: null,
-      settingsOpen: false,
-      notifDrawerOpen: false,
-      browserNotifState: (typeof Notification !== 'undefined' ? Notification.permission : 'unsupported'),
       voiceListening: false,
       voiceRec: null,
       voiceError: '',
       speaking: false,
-      demoSheetOpen: false,
-      resetConfirmOpen: false,
-      scenarioStatus: '',
-      toast: '',
-      toastTimer: null,
       clarifDrafts: {},
-      clockDraft: initial.sim_now.slice(0, 16),
-      layoutOptions: [
-        { value: 'desktop', label: 'Desktop version', desc: 'Sidebar summary, weekly rhythm, and top tabs', icon: 'monitor', tint: 'bg-leaf-soft text-leaf-ink' },
-        { value: 'phone', label: 'Phone version', desc: 'Compact 430px view with bottom tab bar', icon: 'smartphone', tint: 'bg-sky-soft text-sky-ink' },
-        { value: 'auto', label: 'Auto (fit screen)', desc: 'Desktop on wide screens, Phone on small screens', icon: 'settings', tint: 'bg-sun-soft text-sun-ink' }
-      ],
       completionOptions: [
         { value: 'completed', label: 'Completed' },
         { value: 'partial', label: 'Part of it' },
@@ -1384,36 +934,8 @@
       },
       init() {
         this.resetFormDefaults();
-        this.syncViewport();
-        document.documentElement.lang = this.language;
-        window.addEventListener('resize', () => this.syncViewport());
-        window.addEventListener('rejoy-assistant-action', (ev) => {
-          const action = ev && ev.detail;
-          if (action === 'log') this.switchTab('log');
-          else if (action === 'notifications') this.notifDrawerOpen = true;
-        });
+        this.initShell();
         this.refreshNotifications(false);
-      },
-      t(key) {
-        return window.rejoyT ? window.rejoyT(this.language, key, key) : key;
-      },
-      async setLanguage(code) {
-        this.language = code;
-        document.documentElement.lang = code;
-        window.dispatchEvent(new CustomEvent('rejoy-lang-changed', { detail: code }));
-        try { localStorage.setItem('rejoy_lang', code); } catch (e) {}
-        try {
-          const res = await fetch(`/api/patients/${this.data.patient.id}/settings`, {
-            method: 'POST',
-            headers: { 'Content-Type': 'application/json' },
-            body: JSON.stringify({ language: code })
-          });
-          if (res.ok) {
-            const d = await res.json();
-            if (this.data.preferences) this.data.preferences.language = d.language;
-            this.showToast(d.toast || 'Settings saved.');
-          }
-        } catch (e) {}
       },
       speakText(text) {
         if (!window.RejoyVoice) return;
@@ -1448,10 +970,11 @@
             const cur = (this.form.original_text || '').trim();
             this.form.original_text = cur ? `${cur} ${transcript}` : transcript;
           },
-          onAudioBlob: async (blob) => {
+          onAudioBlob: async (blob, _mime, fallbackTranscript) => {
             const fd = new FormData();
             fd.append('audio', blob, 'note.webm');
             fd.append('language', this.language);
+            if (fallbackTranscript) fd.append('fallback_transcript', fallbackTranscript);
             try {
               const res = await fetch(`/api/patients/${this.data.patient.id}/voice/transcribe`, {
                 method: 'POST',
@@ -1479,97 +1002,6 @@
       },
       primarySessionAlert() {
         return (this.notifs.notifications || []).find(n => n.category === 'session') || null;
-      },
-      async refreshNotifications(triggerPush) {
-        const prevIds = new Set((this.notifs.notifications || []).map(n => n.id));
-        try {
-          const res = await fetch(`/api/patients/${this.data.patient.id}/notifications`);
-          if (res.ok) {
-            const next = await res.json();
-            this.notifs = next;
-            if (triggerPush && this.browserNotifState === 'granted' && window.RejoyVoice) {
-              const fresh = (next.notifications || []).find(n => n.category === 'session' && !prevIds.has(n.id));
-              if (fresh) window.RejoyVoice.triggerBrowserNotification(fresh.title, fresh.body);
-            }
-          }
-        } catch (e) {}
-      },
-      async enableBrowserNotifications() {
-        if (typeof Notification === 'undefined') {
-          this.browserNotifState = 'unsupported';
-          return;
-        }
-        const perm = await Notification.requestPermission();
-        this.browserNotifState = perm;
-        if (perm === 'granted') {
-          const first = this.primarySessionAlert();
-          if (first && window.RejoyVoice) {
-            window.RejoyVoice.triggerBrowserNotification(first.title, first.body);
-          }
-        }
-      },
-      async dismissNotif(id) {
-        const res = await fetch(`/api/patients/${this.data.patient.id}/notifications/dismiss`, {
-          method: 'POST',
-          headers: { 'Content-Type': 'application/json' },
-          body: JSON.stringify({ notification_id: id })
-        });
-        if (res.ok) this.notifs = await res.json();
-      },
-      handleAlertAction(n) {
-        this.notifDrawerOpen = false;
-        if (n.category === 'medication') {
-          window.location.href = '/medications{% if not demo_mode %}?demo=0{% endif %}';
-          return;
-        }
-        if (n.kind === 'forgot_to_log' && n.clarification_id) {
-          this.switchTab('updates');
-          return;
-        }
-        const sess = (this.data.sessions || []).find(s => s.planned_session_id === n.planned_session_id);
-        if (sess) {
-          this.openLogForSession(sess);
-        } else {
-          this.switchTab('log');
-        }
-      },
-      syncViewport() {
-        this.windowWidth = window.innerWidth;
-        document.documentElement.dataset.rejoyMobile = this.isDesktopLayout() ? '0' : '1';
-      },
-      effectiveLayout() {
-        if (this.layoutPreference === 'desktop' || this.layoutPreference === 'phone') {
-          return this.layoutPreference;
-        }
-        return this.windowWidth >= 1024 ? 'desktop' : 'phone';
-      },
-      async setLayoutPreference(mode) {
-        this.layoutPreference = mode;
-        this.syncViewport();
-        try {
-          const res = await fetch(`/api/patients/${this.data.patient.id}/settings`, {
-            method: 'POST',
-            headers: { 'Content-Type': 'application/json' },
-            body: JSON.stringify({ layout: mode })
-          });
-          if (res.ok) {
-            const d = await res.json();
-            if (this.data.preferences) this.data.preferences.layout = d.layout;
-            this.showToast(d.toast || 'Settings saved.');
-          }
-        } catch (e) {}
-      },
-      isDesktopLayout() {
-        return this.effectiveLayout() === 'desktop';
-      },
-      isWideGrid() {
-        return this.isDesktopLayout() && this.windowWidth >= 768;
-      },
-      isDesktopPhonePreview() {
-        return this.effectiveLayout() === 'phone' && this.windowWidth >= 768;
-      },
-      showFixedMobileTabBar() {
-        return this.effectiveLayout() === 'phone' && this.windowWidth < 768;
       },
       resetFormDefaults() {
         const todayStr = this.data.sim_now.slice(0, 10);
@@ -1890,89 +1322,6 @@
           escalation_notice: 'Sent to clinician',
           clinician_request: 'Message from Dr. Rao'
         }[kind] || 'Message';
-      },
-      async simMeeraStep1() {
-        const res = await fetch('/api/sim/meera-step1', { method: 'POST' });
-        const d = await res.json();
-        await this.refreshWeek();
-        this.showToast(d.toast || 'Counted once.');
-      },
-      async simMeeraStep2() {
-        await fetch('/api/sim/meera-step2', { method: 'POST' });
-        await this.refreshWeek();
-        this.showToast('Discomfort report saved.');
-      },
-      async simRunMeeraFull() {
-        this.scenarioStatus = 'Step 1 of 3: Resetting week…';
-        await fetch('/api/sim/reset', { method: 'POST' });
-        await this.refreshWeek();
-        await new Promise(r => setTimeout(r, 800));
-        this.scenarioStatus = 'Step 2 of 3: Phone uploading Monday twice…';
-        const s1 = await fetch('/api/sim/meera-step1', { method: 'POST' }).then(r => r.json());
-        await this.refreshWeek();
-        this.showToast(s1.toast || 'Counted once.');
-        await new Promise(r => setTimeout(r, 900));
-        this.scenarioStatus = 'Step 3 of 3: Recording Tuesday discomfort report…';
-        await fetch('/api/sim/meera-step2', { method: 'POST' });
-        await this.refreshWeek();
-        this.scenarioStatus = 'Scenario complete. Mon counted once; Tue needs clinician review.';
-      },
-      async simAdvanceEod() {
-        const res = await fetch('/api/sim/advance-eod', {
-          method: 'POST',
-          headers: { 'Content-Type': 'application/json' },
-          body: JSON.stringify({ patient_id: this.data.patient.id })
-        });
-        const d = await res.json();
-        await this.refreshWeek();
-        this.clockDraft = this.data.sim_now.slice(0, 16);
-        this.showToast(d.toast);
-      },
-      async simSweep() {
-        const res = await fetch('/api/sim/sweep', {
-          method: 'POST',
-          headers: { 'Content-Type': 'application/json' },
-          body: JSON.stringify({ patient_id: this.data.patient.id })
-        });
-        const d = await res.json();
-        await this.refreshWeek();
-        this.showToast(d.toast);
-      },
-      async simReset() {
-        this.resetConfirmOpen = false;
-        this.scenarioStatus = '';
-        this.logResult = null;
-        await fetch('/api/sim/reset', { method: 'POST' });
-        await this.refreshWeek();
-        this.clockDraft = this.data.sim_now.slice(0, 16);
-        this.showToast('Demo data reset.');
-      },
-      async switchDemoUser(userId) {
-        const res = await fetch('/api/auth/switch', {
-          method: 'POST',
-          headers: { 'Content-Type': 'application/json' },
-          body: JSON.stringify({ user_id: userId })
-        });
-        const d = await res.json();
-        if (res.ok) window.location.href = d.redirect;
-      },
-      async simSetClock() {
-        if (!this.clockDraft) return;
-        const iso = this.clockDraft.length === 16 ? `${this.clockDraft}:00+05:30` : this.clockDraft;
-        const res = await fetch('/api/sim/clock', {
-          method: 'POST',
-          headers: { 'Content-Type': 'application/json' },
-          body: JSON.stringify({ sim_now: iso })
-        });
-        const d = await res.json();
-        if (res.ok) {
-          await this.refreshWeek();
-          this.showToast(d.toast);
-        }
-      },
-      openResetModal() {
-        this.resetConfirmOpen = true;
-        this.$nextTick(() => { if (this.$refs.keepBtn) this.$refs.keepBtn.focus(); });
       }
     };
   }

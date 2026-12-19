@@ -13,6 +13,7 @@
       nav_updates: 'Updates',
       nav_meds: 'Medications',
       nav_shop: 'Shop',
+      nav_settings: 'Settings',
       alerts: 'Alerts',
       settings: 'Settings',
       switch_user: 'Switch user',
@@ -90,6 +91,7 @@
       nav_updates: 'अपडेट्स',
       nav_meds: 'दवाइयाँ',
       nav_shop: 'शॉप',
+      nav_settings: 'सेटिंग्स',
       alerts: 'अलर्ट',
       settings: 'सेटिंग्स',
       switch_user: 'उपयोगकर्ता बदलें',
@@ -167,6 +169,7 @@
       nav_updates: 'अपडेट्स',
       nav_meds: 'औषधे',
       nav_shop: 'शॉप',
+      nav_settings: 'सेटिंग्ज',
       alerts: 'सूचना',
       settings: 'सेटिंग्ज',
       switch_user: 'वापरकर्ता बदला',
@@ -300,7 +303,7 @@
       if (code.includes('unsupported') || code.includes('service-not-allowed')) return d.unsupported;
       return d.denied;
     },
-    startAudioRecording({ onRecorded, onError, onStop }) {
+    startAudioRecording({ lang, onRecorded, onError, onStop, onLevel, autoStopSilence }) {
       if (!this.hasMediaRecorder()) {
         if (onError) onError('unsupported');
         return null;
@@ -308,7 +311,33 @@
       let activeStream = null;
       let recorder = null;
       let stoppedEarly = false;
+      let rafId = null;
+      let audioCtx = null;
+      let speechRec = null;
+      let capturedTranscript = '';
       const chunks = [];
+
+      const stopMeter = () => {
+        if (rafId) { cancelAnimationFrame(rafId); rafId = null; }
+        if (audioCtx) { try { audioCtx.close(); } catch (e) {} audioCtx = null; }
+        if (speechRec) { try { speechRec.stop(); } catch (e) {} speechRec = null; }
+      };
+
+      const finishNow = () => {
+        stoppedEarly = true;
+        try {
+          if (recorder && recorder.state !== 'inactive') {
+            recorder.stop();
+          } else {
+            stopMeter();
+            if (activeStream) activeStream.getTracks().forEach(t => t.stop());
+            if (onStop) onStop();
+          }
+        } catch (e) {
+          stopMeter();
+          if (onStop) onStop();
+        }
+      };
 
       navigator.mediaDevices.getUserMedia({ audio: true })
         .then((stream) => {
@@ -317,6 +346,66 @@
             return;
           }
           activeStream = stream;
+
+          // Parallel browser SpeechRecognition (if available) as instant fallback transcript
+          const Rec = window.SpeechRecognition || window.webkitSpeechRecognition;
+          if (Rec) {
+            try {
+              speechRec = new Rec();
+              speechRec.lang = LANG_LOCALE[lang] || 'en-IN';
+              speechRec.interimResults = false;
+              speechRec.continuous = true;
+              speechRec.onresult = (ev) => {
+                const txt = Array.from(ev.results || []).map(r => (r[0] ? r[0].transcript : '')).join(' ').trim();
+                if (txt) capturedTranscript = txt;
+              };
+              speechRec.onerror = () => {};
+              speechRec.start();
+            } catch (e) {}
+          }
+
+          // Live Siri-style waveform analyser + smart silence auto-stop
+          const AudioContextCls = window.AudioContext || window.webkitAudioContext;
+          if (AudioContextCls && (onLevel || autoStopSilence)) {
+            try {
+              audioCtx = new AudioContextCls();
+              const src = audioCtx.createMediaStreamSource(stream);
+              const analyser = audioCtx.createAnalyser();
+              analyser.fftSize = 64;
+              src.connect(analyser);
+              const dataArr = new Uint8Array(analyser.frequencyBinCount);
+              let heardSpeech = false;
+              let lastSpeechTs = performance.now();
+              const startTs = lastSpeechTs;
+
+              const tick = () => {
+                if (stoppedEarly || !analyser) return;
+                analyser.getByteFrequencyData(dataArr);
+                const bins = [1, 3, 5, 7, 9, 11, 13, 15, 17].map(i => dataArr[i] || 0);
+                const avg = bins.reduce((a, b) => a + b, 0) / bins.length;
+                if (onLevel) {
+                  onLevel(bins.map(v => Math.max(10, Math.min(48, Math.round(10 + (v / 255) * 38)))));
+                }
+                const now = performance.now();
+                if (avg > 18) {
+                  heardSpeech = true;
+                  lastSpeechTs = now;
+                } else if (autoStopSilence) {
+                  if (heardSpeech && (now - lastSpeechTs) > 1350) {
+                    finishNow();
+                    return;
+                  }
+                  if (!heardSpeech && (now - startTs) > 6500) {
+                    finishNow();
+                    return;
+                  }
+                }
+                rafId = requestAnimationFrame(tick);
+              };
+              rafId = requestAnimationFrame(tick);
+            } catch (e) {}
+          }
+
           const preferred = ['audio/webm;codecs=opus', 'audio/webm', 'audio/ogg;codecs=opus', 'audio/mp4'];
           const mimeType = preferred.find(m => MediaRecorder.isTypeSupported && MediaRecorder.isTypeSupported(m)) || '';
           recorder = mimeType ? new MediaRecorder(stream, { mimeType }) : new MediaRecorder(stream);
@@ -324,38 +413,28 @@
             if (ev.data && ev.data.size > 0) chunks.push(ev.data);
           };
           recorder.onstop = () => {
+            stopMeter();
             stream.getTracks().forEach(t => t.stop());
             const finalMime = (recorder && recorder.mimeType) || mimeType || 'audio/webm';
             const blob = new Blob(chunks, { type: finalMime });
             if (onStop) onStop();
-            if (blob.size < 400) {
+            if (blob.size < 400 && !capturedTranscript) {
               if (onError) onError('no-speech');
             } else if (onRecorded) {
-              onRecorded(blob, finalMime);
+              onRecorded(blob, finalMime, capturedTranscript);
             }
           };
           recorder.start(250);
         })
         .catch((err) => {
+          stopMeter();
           const name = (err && (err.name || err.message)) || 'not-allowed';
           if (onError) onError(name);
         });
 
       return {
         mode: 'media',
-        stop() {
-          stoppedEarly = true;
-          try {
-            if (recorder && recorder.state !== 'inactive') {
-              recorder.stop();
-            } else if (activeStream) {
-              activeStream.getTracks().forEach(t => t.stop());
-              if (onStop) onStop();
-            }
-          } catch (e) {
-            if (onStop) onStop();
-          }
-        }
+        stop: finishNow
       };
     },
     speak(text, lang, onState) {
@@ -384,17 +463,20 @@
         if (this.isTtsSupported()) window.speechSynthesis.cancel();
       } catch (e) {}
     },
-    listen({ lang, onResult, onAudioBlob, onError, onEnd }) {
+    listen({ lang, onResult, onAudioBlob, onError, onEnd, onLevel, autoStopSilence }) {
       const hasMedia = this.hasMediaRecorder();
       if (hasMedia && typeof onAudioBlob === 'function') {
         return this.startAudioRecording({
-          onRecorded: (blob, mime) => onAudioBlob(blob, mime),
+          lang,
+          onRecorded: (blob, mime, fallbackTxt) => onAudioBlob(blob, mime, fallbackTxt),
           onError: (code) => {
             if (onError) onError(code);
           },
           onStop: () => {
             if (onEnd) onEnd();
-          }
+          },
+          onLevel,
+          autoStopSilence: !!autoStopSilence
         });
       }
 
@@ -441,5 +523,265 @@
       }
       return false;
     }
+  };
+
+  window.rejoyShellMixin = function (initial, onRefresh) {
+    const simNow = initial.sim_now || (initial.medications && initial.medications.sim_now) || '2026-12-23T10:30:00+05:30';
+    return {
+      notifs: initial.notifications || { unread_count: 0, counts: { session_alerts: 0, medication_alerts: 0 }, notifications: [] },
+      layoutPreference: (initial.preferences && initial.preferences.layout) || 'auto',
+      language: window.rejoyGetSavedLang(initial.preferences && initial.preferences.language),
+      langChoices: [
+        { code: 'en', short: 'EN', label: 'English' },
+        { code: 'hi', short: 'हिं', label: 'हिन्दी (Hindi)' },
+        { code: 'mr', short: 'म', label: 'मराठी (Marathi)' }
+      ],
+      layoutOptions: [
+        { value: 'desktop', label: 'Desktop version', desc: 'Full desktop view on wide screens', icon: 'monitor', tint: 'bg-leaf-soft text-leaf-ink' },
+        { value: 'phone', label: 'Phone version', desc: 'Compact 430px phone frame preview', icon: 'smartphone', tint: 'bg-sky-soft text-sky-ink' },
+        { value: 'auto', label: 'Auto (fit screen)', desc: 'Desktop on wide screens, Phone on small screens', icon: 'settings', tint: 'bg-sun-soft text-sun-ink' }
+      ],
+      windowWidth: window.innerWidth,
+      settingsOpen: false,
+      notifDrawerOpen: false,
+      resetConfirmOpen: false,
+      browserNotifState: (typeof Notification !== 'undefined' ? Notification.permission : 'unsupported'),
+      scenarioStatus: '',
+      clockDraft: simNow.slice(0, 16),
+      simNowValue: simNow,
+      toast: '',
+      toastTimer: null,
+      patientMeta() {
+        return this.data ? this.data.patient : initial.patient;
+      },
+      currentSimNow() {
+        return this.data ? this.data.sim_now : this.simNowValue;
+      },
+      t(key) {
+        return window.rejoyT(this.language, key, key);
+      },
+      initShell() {
+        this.syncViewport();
+        document.documentElement.lang = this.language;
+        window.addEventListener('resize', () => this.syncViewport());
+        window.addEventListener('rejoy-assistant-action', (ev) => {
+          const action = ev && ev.detail;
+          if (action === 'settings') this.settingsOpen = true;
+          else if (action === 'notifications') this.notifDrawerOpen = true;
+          else if (action === 'log' && this.switchTab) this.switchTab('log');
+        });
+      },
+      syncViewport() {
+        this.windowWidth = window.innerWidth;
+        document.documentElement.dataset.rejoyMobile = this.isDesktopLayout() ? '0' : '1';
+      },
+      effectiveLayout() {
+        if (this.layoutPreference === 'desktop' || this.layoutPreference === 'phone') {
+          return this.layoutPreference;
+        }
+        return this.windowWidth >= 1024 ? 'desktop' : 'phone';
+      },
+      isDesktopLayout() {
+        return this.effectiveLayout() === 'desktop';
+      },
+      isWideGrid() {
+        return this.isDesktopLayout() && this.windowWidth >= 768;
+      },
+      isDesktopPhonePreview() {
+        return this.effectiveLayout() === 'phone' && this.windowWidth >= 768;
+      },
+      async setLayoutPreference(mode) {
+        this.layoutPreference = mode;
+        this.syncViewport();
+        try {
+          const res = await fetch(`/api/patients/${this.patientMeta().id}/settings`, {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({ layout: mode })
+          });
+          if (res.ok) {
+            const d = await res.json();
+            if (this.data && this.data.preferences) this.data.preferences.layout = d.layout;
+            this.showToast(d.toast || 'Settings saved.');
+          }
+        } catch (e) {}
+      },
+      async setLanguage(code) {
+        this.language = code;
+        document.documentElement.lang = code;
+        window.dispatchEvent(new CustomEvent('rejoy-lang-changed', { detail: code }));
+        try { localStorage.setItem('rejoy_lang', code); } catch (e) {}
+        try {
+          const res = await fetch(`/api/patients/${this.patientMeta().id}/settings`, {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({ language: code })
+          });
+          if (res.ok) {
+            const d = await res.json();
+            if (this.data && this.data.preferences) this.data.preferences.language = d.language;
+            this.showToast(d.toast || 'Settings saved.');
+          }
+        } catch (e) {}
+      },
+      formatDayHeader(isoDate) {
+        if (!isoDate) return '';
+        const d = new Date(isoDate + 'T12:00:00+05:30');
+        const days = ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'];
+        const months = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
+        return `${days[d.getDay()]} ${d.getDate()} ${months[d.getMonth()]}`;
+      },
+      clockLabel() {
+        const s = this.currentSimNow();
+        const d = new Date(s);
+        const days = ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'];
+        const months = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
+        return `${days[d.getDay()]} ${d.getDate()} ${months[d.getMonth()]} · ${s.slice(11, 16)}`;
+      },
+      formatFullClock() {
+        return `${this.clockLabel()} IST`;
+      },
+      showToast(msg) {
+        if (!msg) return;
+        this.toast = msg;
+        clearTimeout(this.toastTimer);
+        this.toastTimer = setTimeout(() => { this.toast = ''; }, 4500);
+      },
+      speakAlert(text) {
+        window.RejoyVoice && window.RejoyVoice.speak(text, this.language);
+      },
+      async refreshNotifications(triggerPush) {
+        const prevIds = new Set((this.notifs.notifications || []).map(n => n.id));
+        try {
+          const res = await fetch(`/api/patients/${this.patientMeta().id}/notifications`);
+          if (res.ok) {
+            const next = await res.json();
+            this.notifs = next;
+            if (triggerPush && this.browserNotifState === 'granted') {
+              const fresh = (next.notifications || []).find(n => n.category === 'session' && !prevIds.has(n.id));
+              if (fresh) window.RejoyVoice.triggerBrowserNotification(fresh.title, fresh.body);
+            }
+          }
+        } catch (e) {}
+      },
+      async enableBrowserNotifications() {
+        if (typeof Notification === 'undefined') { this.browserNotifState = 'unsupported'; return; }
+        const perm = await Notification.requestPermission();
+        this.browserNotifState = perm;
+        if (perm === 'granted') {
+          const first = (this.notifs.notifications || []).find(n => n.category === 'session');
+          if (first) window.RejoyVoice.triggerBrowserNotification(first.title, first.body);
+        }
+      },
+      async dismissNotif(id) {
+        const res = await fetch(`/api/patients/${this.patientMeta().id}/notifications/dismiss`, {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ notification_id: id })
+        });
+        if (res.ok) this.notifs = await res.json();
+      },
+      handleAlertAction(n) {
+        this.notifDrawerOpen = false;
+        if (n.category === 'medication') { window.location.href = '/medications'; return; }
+        if (this.switchTab) {
+          if (n.kind === 'forgot_to_log' && n.clarification_id) { this.switchTab('updates'); return; }
+          const sess = (this.data && this.data.sessions || []).find(s => s.planned_session_id === n.planned_session_id);
+          if (sess && this.openLogForSession) this.openLogForSession(sess);
+          else this.switchTab('log');
+        } else {
+          window.location.href = '/patient';
+        }
+      },
+      async _afterSim() {
+        if (onRefresh) await onRefresh.call(this);
+        await this.refreshNotifications(true);
+      },
+      async simMeeraStep1() {
+        const res = await fetch('/api/sim/meera-step1', { method: 'POST' });
+        const d = await res.json();
+        await this._afterSim();
+        this.showToast(d.toast || 'Counted once.');
+      },
+      async simMeeraStep2() {
+        await fetch('/api/sim/meera-step2', { method: 'POST' });
+        await this._afterSim();
+        this.showToast('Discomfort report saved.');
+      },
+      async simRunMeeraFull() {
+        this.scenarioStatus = 'Step 1 of 3: Resetting week…';
+        await fetch('/api/sim/reset', { method: 'POST' });
+        await this._afterSim();
+        await new Promise(r => setTimeout(r, 700));
+        this.scenarioStatus = 'Step 2 of 3: Phone uploading Monday twice…';
+        const s1 = await fetch('/api/sim/meera-step1', { method: 'POST' }).then(r => r.json());
+        await this._afterSim();
+        this.showToast(s1.toast || 'Counted once.');
+        await new Promise(r => setTimeout(r, 700));
+        this.scenarioStatus = 'Step 3 of 3: Recording Tuesday discomfort report…';
+        await fetch('/api/sim/meera-step2', { method: 'POST' });
+        await this._afterSim();
+        this.scenarioStatus = 'Scenario complete. Mon counted once; Tue needs clinician review.';
+      },
+      async simAdvanceEod() {
+        const res = await fetch('/api/sim/advance-eod', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ patient_id: this.patientMeta().id })
+        });
+        const d = await res.json();
+        if (d.sim_now) this.simNowValue = d.sim_now;
+        await this._afterSim();
+        this.clockDraft = this.currentSimNow().slice(0, 16);
+        this.showToast(d.toast);
+      },
+      async simSweep() {
+        const res = await fetch('/api/sim/sweep', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ patient_id: this.patientMeta().id })
+        });
+        const d = await res.json();
+        await this._afterSim();
+        this.showToast(d.toast);
+      },
+      async simReset() {
+        this.resetConfirmOpen = false;
+        this.scenarioStatus = '';
+        if (typeof this.logResult !== 'undefined') this.logResult = null;
+        await fetch('/api/sim/reset', { method: 'POST' });
+        await this._afterSim();
+        this.clockDraft = this.currentSimNow().slice(0, 16);
+        this.showToast('Demo data reset.');
+      },
+      async switchDemoUser(userId) {
+        const res = await fetch('/api/auth/switch', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ user_id: userId })
+        });
+        const d = await res.json();
+        if (res.ok) window.location.href = d.redirect;
+      },
+      async simSetClock() {
+        if (!this.clockDraft) return;
+        const iso = this.clockDraft.length === 16 ? `${this.clockDraft}:00+05:30` : this.clockDraft;
+        const res = await fetch('/api/sim/clock', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ sim_now: iso })
+        });
+        const d = await res.json();
+        if (res.ok) {
+          this.simNowValue = iso;
+          await this._afterSim();
+          this.showToast(d.toast);
+        }
+      },
+      openResetModal() {
+        this.resetConfirmOpen = true;
+        this.$nextTick(() => { if (this.$refs.keepBtn) this.$refs.keepBtn.focus(); });
+      }
+    };
   };
 })();

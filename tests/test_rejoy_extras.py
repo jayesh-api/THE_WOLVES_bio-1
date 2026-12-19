@@ -232,8 +232,16 @@ def test_voice_audio_gemini_endpoints_and_mascot_render(clean_app_env, db_sessio
     with TestClient(app) as client:
         _switch(client, "user-arjun")
         p_html = client.get("/patient").text
-        assert "ai-fab-char" in p_html
-        assert "data-rejoy-eyes" in p_html
+        m_html = client.get("/medications").text
+        s_html = client.get("/shop").text
+        for html in (p_html, m_html, s_html):
+            assert "ai-fab-char" in html
+            assert "siri-orb-wrap" in html
+            assert "data-rejoy-eyes" in html
+            assert "notif-drawer-title" in html
+            assert "settings-sheet-title" in html
+            assert "Main navigation" in html
+
 
 
 def test_vercel_entrypoint_and_serverless_sqlite_path(monkeypatch) -> None:

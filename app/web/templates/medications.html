@@ -1,61 +1,20 @@
 {% extends "base.html" %}
 {% from "_macros.html" import brand_lockup, five_dots %}
+{% from "_patient_nav.html" import patient_top_bar, patient_single_tray %}
 
 {% block title %}Rejoy — Medications ({{ initial.patient.name }}){% endblock %}
 
 {% block body %}
 <div x-data="medicationsApp()" x-init="init()" class="min-h-screen flex flex-col">
-  <main id="main-content" class="flex-1 w-full max-w-[1120px] mx-auto px-4 md:px-6 pt-5 pb-16">
-    <!-- Header -->
-    <header class="flex flex-wrap items-center justify-between gap-3 pb-4 border-b-2 border-mist mb-6">
-      <div class="flex items-center gap-3">
-        <a href="/patient{% if not demo_mode %}?demo=0{% endif %}" class="inline-flex items-center rounded-md" aria-label="rejoy patient home">
-          {{ brand_lockup() }}
-        </a>
-        <nav aria-label="Patient pages" class="flex items-center gap-1.5 bg-white border-2 border-mist rounded-full p-1">
-          <a href="/patient{% if not demo_mode %}?demo=0{% endif %}" class="px-3 py-1.5 rounded-full text-caption font-semibold text-slate hover:text-ink" x-text="t('nav_plan')">Plan</a>
-          <a href="/medications{% if not demo_mode %}?demo=0{% endif %}" class="px-3 py-1.5 rounded-full text-caption font-semibold bg-ink text-oat on-ink" x-text="t('nav_meds')">Medications</a>
-          <a href="/shop{% if not demo_mode %}?demo=0{% endif %}" class="px-3 py-1.5 rounded-full text-caption font-semibold text-slate hover:text-ink" x-text="t('nav_shop')">Shop</a>
-        </nav>
-      </div>
-
-      <div class="flex flex-wrap items-center gap-2">
-        <!-- Language Switcher -->
-        <div class="inline-flex items-center bg-white border-2 border-mist rounded-full p-0.5" role="group" aria-label="Language">
-          <template x-for="opt in langChoices" :key="opt.code">
-            <button
-              type="button"
-              @click="setLang(opt.code)"
-              :aria-pressed="lang === opt.code"
-              class="min-h-[34px] px-2.5 rounded-full text-caption font-semibold transition-colors"
-              :class="lang === opt.code ? 'bg-evergreen text-oat' : 'text-slate hover:text-ink'"
-              x-text="opt.label"
-            ></button>
-          </template>
-        </div>
-
-        <!-- Notification Bell -->
-        <button
-          type="button"
-          @click="notifOpen = !notifOpen"
-          class="btn btn--soft min-h-[40px] px-3 text-caption relative"
-          :aria-label="t('alerts')"
-        >
-          <svg class="w-4 h-4" aria-hidden="true"><use href="#i-bell"/></svg>
-          <span x-text="t('alerts')"></span>
-          <span
-            x-show="(notifs.unread_count || 0) > 0"
-            class="min-w-[20px] h-5 px-1.5 rounded-full bg-coral text-white text-[11px] font-semibold inline-flex items-center justify-center tabular-nums"
-            x-text="notifs.unread_count"
-          ></span>
-        </button>
-
-        <a href="/{% if not demo_mode %}?demo=0{% endif %}" class="btn--link text-small" x-text="t('switch_user')">Switch user</a>
-      </div>
-    </header>
+  <main
+    id="main-content"
+    class="flex-1 w-full mx-auto transition-all"
+    :class="isDesktopLayout() ? 'max-w-[1120px] px-4 md:px-6 pt-4 pb-28' : (isDesktopPhonePreview() ? 'max-w-[430px] my-6 p-4 rejoy-phone-frame pb-4 relative overflow-hidden' : 'max-w-[430px] px-4 pt-3.5 pb-28')"
+  >
+    {{ patient_top_bar(demo_mode=demo_mode) }}
 
     <!-- Title + Actions -->
-    <div class="flex flex-wrap items-start justify-between gap-4 mb-6">
+    <div class="flex flex-wrap items-start justify-between gap-3 mb-5">
       <div>
         <div class="inline-flex items-center gap-2 px-3 py-1 rounded-full bg-leaf-soft text-leaf-ink text-caption font-semibold mb-2">
           <svg class="w-3.5 h-3.5" aria-hidden="true"><use href="#i-pill"/></svg>
@@ -66,11 +25,11 @@
       </div>
 
       <div class="flex flex-wrap items-center gap-2">
-        <button type="button" @click="speakSchedule()" class="btn btn--soft min-h-[44px] px-4 text-small">
+        <button type="button" @click="speakSchedule()" class="btn btn--soft min-h-[42px] px-3.5 text-small">
           <svg class="w-4 h-4 text-evergreen" aria-hidden="true"><use href="#i-volume"/></svg>
           <span x-text="speaking ? t('stop_audio') : t('meds_speak')"></span>
         </button>
-        <button type="button" @click="addOpen = true" class="btn btn--primary min-h-[44px] px-4 text-small">
+        <button type="button" @click="addOpen = true" class="btn btn--primary min-h-[42px] px-3.5 text-small">
           <svg class="w-4 h-4" aria-hidden="true"><use href="#i-plus"/></svg>
           <span x-text="t('meds_add_btn')"></span>
         </button>
@@ -78,26 +37,26 @@
     </div>
 
     <!-- Clinical Safety Disclaimer -->
-    <div class="bg-sky-soft/70 border-2 border-sky rounded-lg p-3.5 mb-6 flex items-center gap-2.5 text-small text-ink">
+    <div class="bg-sky-soft/70 border-2 border-sky rounded-lg p-3.5 mb-5 flex items-center gap-2.5 text-small text-ink">
       <svg class="w-5 h-5 text-sky-ink flex-none" aria-hidden="true"><use href="#i-info"/></svg>
       <span x-text="t('meds_disclaimer')"></span>
     </div>
 
     <!-- Summary Strip: Taken vs Did Not Take vs Pending -->
-    <section class="grid grid-cols-2 md:grid-cols-4 gap-4 mb-6" aria-label="Medication adherence summary">
-      <div class="bg-white rounded-lg p-4 border-2 border-leaf-soft">
+    <section class="grid grid-cols-2 sm:grid-cols-4 gap-3 mb-5" aria-label="Medication adherence summary">
+      <div class="bg-white rounded-lg p-3.5 border-2 border-leaf-soft">
         <p class="text-caption font-semibold text-leaf-ink" x-text="t('meds_taken')"></p>
         <p class="text-h1 font-display font-semibold text-ink mt-1 tabular-nums" x-text="medData.summary.taken"></p>
       </div>
-      <div class="bg-white rounded-lg p-4 border-2 border-coral-soft">
+      <div class="bg-white rounded-lg p-3.5 border-2 border-coral-soft">
         <p class="text-caption font-semibold text-coral-ink" x-text="t('meds_missed')"></p>
         <p class="text-h1 font-display font-semibold text-ink mt-1 tabular-nums" x-text="medData.summary.missed"></p>
       </div>
-      <div class="bg-white rounded-lg p-4 border-2 border-sky-soft">
+      <div class="bg-white rounded-lg p-3.5 border-2 border-sky-soft">
         <p class="text-caption font-semibold text-sky-ink" x-text="t('meds_pending')"></p>
         <p class="text-h1 font-display font-semibold text-ink mt-1 tabular-nums" x-text="medData.summary.pending"></p>
       </div>
-      <div class="bg-white rounded-lg p-4 border-2 border-mist">
+      <div class="bg-white rounded-lg p-3.5 border-2 border-mist">
         <p class="text-caption font-semibold text-slate" x-text="t('meds_adherence')"></p>
         <p class="text-h1 font-display font-semibold text-evergreen mt-1 tabular-nums" x-text="`${medData.summary.adherence_pct}%`"></p>
       </div>
@@ -109,7 +68,7 @@
         <button
           type="button"
           @click="filter = f.key"
-          class="px-4 py-2 rounded-full text-small font-semibold border-2 transition-colors"
+          class="px-3.5 py-1.5 rounded-full text-small font-semibold border-2 transition-colors"
           :class="filter === f.key ? 'bg-ink text-oat border-ink on-ink' : 'bg-white text-slate border-mist hover:border-ink'"
           x-text="`${t(f.labelKey)} (${countByStatus(f.key)})`"
         ></button>
@@ -117,17 +76,17 @@
     </div>
 
     <!-- Today's Medications List -->
-    <section class="grid grid-cols-1 md:grid-cols-2 gap-4 mb-8" aria-label="Today medications">
+    <section class="grid grid-cols-1 gap-4 mb-7" :class="isDesktopLayout() ? 'md:grid-cols-2' : ''" aria-label="Today medications">
       <template x-for="med in filteredMeds()" :key="med.id">
         <article class="bg-white rounded-lg p-4 border-2 transition-colors flex flex-col justify-between gap-3"
           :class="med.today_status === 'taken' ? 'border-leaf' : (med.today_status === 'missed' ? 'border-coral' : 'border-mist')">
-          <div class="flex items-start justify-between gap-3">
-            <div class="flex items-start gap-3">
-              <div class="w-11 h-11 rounded-md flex items-center justify-center flex-none"
+          <div class="flex items-start justify-between gap-2.5">
+            <div class="flex items-start gap-3 min-w-0">
+              <div class="w-10 h-10 rounded-md flex items-center justify-center flex-none"
                 :class="med.today_status === 'taken' ? 'bg-leaf-soft text-leaf-ink' : (med.today_status === 'missed' ? 'bg-coral-soft text-coral-ink' : 'bg-sky-soft text-sky-ink')">
                 <svg class="w-5 h-5" aria-hidden="true"><use href="#i-pill"/></svg>
               </div>
-              <div>
+              <div class="min-w-0">
                 <h2 class="font-display font-semibold text-h2 text-ink leading-snug" x-text="med.name"></h2>
                 <p class="text-small text-slate">
                   <span x-text="med.dosage"></span> · <span x-text="slotLabel(med.slot)"></span> (<span class="tabular-nums" x-text="med.schedule_time"></span>)
@@ -143,12 +102,12 @@
           </div>
 
           <div class="flex flex-wrap items-center justify-between gap-2 pt-2 border-t border-mist">
-            <div class="flex items-center gap-2">
+            <div class="flex flex-wrap items-center gap-2">
               <button
                 type="button"
                 @click="logMed(med, 'taken')"
                 :disabled="busyMed === med.id"
-                class="min-h-[40px] px-3.5 rounded-full text-small font-semibold inline-flex items-center gap-1.5 transition-colors"
+                class="min-h-[40px] px-3 rounded-full text-small font-semibold inline-flex items-center gap-1.5 transition-colors"
                 :class="med.today_status === 'taken' ? 'bg-evergreen text-oat' : 'bg-leaf-soft text-leaf-ink hover:bg-evergreen hover:text-oat'"
               >
                 <svg class="w-4 h-4" aria-hidden="true"><use href="#i-check"/></svg>
@@ -158,7 +117,7 @@
                 type="button"
                 @click="logMed(med, 'missed')"
                 :disabled="busyMed === med.id"
-                class="min-h-[40px] px-3.5 rounded-full text-small font-semibold inline-flex items-center gap-1.5 transition-colors"
+                class="min-h-[40px] px-3 rounded-full text-small font-semibold inline-flex items-center gap-1.5 transition-colors"
                 :class="med.today_status === 'missed' ? 'bg-coral-ink text-white' : 'bg-coral-soft text-coral-ink hover:bg-coral-ink hover:text-white'"
               >
                 <svg class="w-4 h-4" aria-hidden="true"><use href="#i-x"/></svg>
@@ -180,7 +139,7 @@
     </section>
 
     <!-- Log History (Taken vs Did Not Take) -->
-    <section class="bg-white rounded-lg p-5 space-y-3" aria-label="Medication history">
+    <section class="bg-white rounded-lg p-4 sm:p-5 space-y-3" aria-label="Medication history">
       <h2 class="font-display font-semibold text-h2 text-ink" x-text="t('meds_history')"></h2>
       <template x-if="(medData.history || []).length === 0">
         <p class="text-small text-slate">No medication logs yet.</p>
@@ -205,7 +164,17 @@
       {{ five_dots() }}
       <span>Simulated data. Not a medical device.</span>
     </footer>
+
+    <!-- Phone Preview Docked Tray (inside phone frame) -->
+    <template x-if="isDesktopPhonePreview()">
+      {{ patient_single_tray("medications", demo_mode) }}
+    </template>
   </main>
+
+  <!-- Unified Single Tray (Desktop & Phone) -->
+  <template x-if="!isDesktopPhonePreview()">
+    {{ patient_single_tray("medications", demo_mode) }}
+  </template>
 
   <!-- Add Medication Modal -->
   <div x-show="addOpen" x-cloak @keydown.escape.window="addOpen = false" class="fixed inset-0 z-50 flex items-center justify-center p-4 bg-ink/60 anim-fade" role="dialog" aria-modal="true">
@@ -251,33 +220,10 @@
     </div>
   </div>
 
-  <!-- Notifications Drawer -->
-  <div x-show="notifOpen" x-cloak @keydown.escape.window="notifOpen = false" class="fixed inset-0 z-50 flex justify-end bg-ink/50 anim-fade" role="dialog" aria-modal="true">
-    <div class="w-full max-w-[400px] bg-oat h-full p-5 overflow-y-auto space-y-4" @click.outside="notifOpen = false">
-      <div class="flex items-center justify-between border-b-2 border-mist pb-3">
-        <h2 class="font-display font-semibold text-h2 text-ink" x-text="t('notif_title')"></h2>
-        <button type="button" @click="notifOpen = false" class="w-10 h-10 rounded-full bg-white flex items-center justify-center">
-          <svg class="w-4 h-4" aria-hidden="true"><use href="#i-x"/></svg>
-        </button>
-      </div>
-      <template x-if="(notifs.notifications || []).length === 0">
-        <p class="bg-white rounded-lg p-4 text-small text-slate" x-text="t('notif_empty')"></p>
-      </template>
-      <template x-for="n in (notifs.notifications || [])" :key="n.id">
-        <div class="bg-white rounded-lg p-4 border-2 space-y-2" :class="n.severity === 'alert' ? 'border-coral' : 'border-sun'">
-          <p class="text-small font-semibold text-ink" x-text="n.title"></p>
-          <p class="text-caption text-slate" x-text="n.body"></p>
-          <div class="flex items-center justify-between gap-2 pt-1">
-            <a x-show="n.category === 'session'" href="/patient" class="text-caption font-semibold text-evergreen hover:underline" x-text="t('notif_log_now')"></a>
-            <button type="button" @click="dismissNotif(n.id)" class="text-caption text-slate hover:text-ink" x-text="t('notif_dismiss')"></button>
-          </div>
-        </div>
-      </template>
-    </div>
-  </div>
+  {% include "_patient_settings_modal.html" %}
 
   <!-- Toast -->
-  <div x-show="toast" x-cloak role="status" class="fixed bottom-6 left-1/2 -translate-x-1/2 z-50 bg-ink text-oat rounded-lg px-4 py-3 text-small font-medium on-ink">
+  <div x-show="toast" x-cloak role="status" class="fixed bottom-20 left-1/2 -translate-x-1/2 z-50 bg-ink text-oat rounded-lg px-4 py-3 text-small font-medium on-ink">
     <span x-text="toast"></span>
   </div>
 </div>
@@ -287,16 +233,14 @@
 <script>
   function medicationsApp() {
     const initial = JSON.parse(document.getElementById('initial-meds-data').textContent);
+    const shell = window.rejoyShellMixin(initial, async function () {
+      const res = await fetch(`/api/patients/${this.patient.id}/medications`);
+      if (res.ok) this.medData = await res.json();
+    });
     return {
+      ...shell,
       patient: initial.patient,
       medData: initial.medications,
-      notifs: initial.notifications || { unread_count: 0, notifications: [] },
-      lang: (window.rejoyGetSavedLang && window.rejoyGetSavedLang(initial.preferences && initial.preferences.language)) || 'en',
-      langChoices: [
-        { code: 'en', label: 'EN' },
-        { code: 'hi', label: 'हिं' },
-        { code: 'mr', label: 'म' }
-      ],
       filter: 'all',
       filterTabs: [
         { key: 'all', labelKey: 'meds_all' },
@@ -306,29 +250,11 @@
       ],
       busyMed: null,
       addOpen: false,
-      notifOpen: false,
       speaking: false,
-      toast: '',
-      toastTimer: null,
       newMed: { name: '', dosage: '1 tablet', slot: 'morning', schedule_time: '09:00', instructions: '' },
       init() {
-        document.documentElement.lang = this.lang;
-      },
-      t(key) {
-        return window.rejoyT ? window.rejoyT(this.lang, key, key) : key;
-      },
-      async setLang(code) {
-        this.lang = code;
-        document.documentElement.lang = code;
-        window.dispatchEvent(new CustomEvent('rejoy-lang-changed', { detail: code }));
-        try { localStorage.setItem('rejoy_lang', code); } catch (e) {}
-        try {
-          await fetch(`/api/patients/${this.patient.id}/settings`, {
-            method: 'POST',
-            headers: { 'Content-Type': 'application/json' },
-            body: JSON.stringify({ language: code })
-          });
-        } catch (e) {}
+        this.initShell();
+        this.refreshNotifications(false);
       },
       slotLabel(slot) {
         return this.t(`slot_${slot}`);
@@ -343,12 +269,6 @@
         if (this.filter === 'all') return meds;
         return meds.filter(m => m.today_status === this.filter);
       },
-      async refreshNotifs() {
-        try {
-          const res = await fetch(`/api/patients/${this.patient.id}/notifications`);
-          if (res.ok) this.notifs = await res.json();
-        } catch (e) {}
-      },
       async logMed(med, status) {
         this.busyMed = med.id;
         try {
@@ -361,7 +281,7 @@
             const d = await res.json();
             this.medData = d;
             this.showToast(d.toast || 'Updated.');
-            await this.refreshNotifs();
+            await this.refreshNotifications(false);
           }
         } finally {
           this.busyMed = null;
@@ -379,7 +299,7 @@
           this.addOpen = false;
           this.newMed = { name: '', dosage: '1 tablet', slot: 'morning', schedule_time: '09:00', instructions: '' };
           this.showToast(this.medData.toast || 'Added.');
-          await this.refreshNotifs();
+          await this.refreshNotifications(false);
         }
       },
       async removeMed(med) {
@@ -387,16 +307,8 @@
         if (res.ok) {
           this.medData = await res.json();
           this.showToast(this.medData.toast || 'Removed.');
-          await this.refreshNotifs();
+          await this.refreshNotifications(false);
         }
-      },
-      async dismissNotif(id) {
-        const res = await fetch(`/api/patients/${this.patient.id}/notifications/dismiss`, {
-          method: 'POST',
-          headers: { 'Content-Type': 'application/json' },
-          body: JSON.stringify({ notification_id: id })
-        });
-        if (res.ok) this.notifs = await res.json();
       },
       speakSchedule() {
         if (this.speaking) {
@@ -406,12 +318,7 @@
         }
         const summary = `${this.t('meds_title')}. ${this.medData.summary.taken} ${this.t('meds_taken')}, ${this.medData.summary.missed} ${this.t('meds_missed')}, ${this.medData.summary.pending} ${this.t('meds_pending')}. ` +
           (this.medData.medications || []).map(m => `${m.name}, ${m.schedule_time}, ${m.today_status}`).join('. ');
-        window.RejoyVoice && window.RejoyVoice.speak(summary, this.lang, (s) => { this.speaking = s; });
-      },
-      showToast(msg) {
-        this.toast = msg;
-        clearTimeout(this.toastTimer);
-        this.toastTimer = setTimeout(() => { this.toast = ''; }, 4000);
+        window.RejoyVoice && window.RejoyVoice.speak(summary, this.language, (s) => { this.speaking = s; });
       }
     };
   }

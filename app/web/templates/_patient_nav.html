@@ -1,0 +1,93 @@
+{% from "_macros.html" import brand_lockup %}
+<!-- Unified Top Bar (Logo left + Notification Bell top-right) -->
+{% macro patient_top_bar(demo_mode=true) -%}
+<header class="mb-5">
+  <div class="flex items-center justify-between gap-2 pb-3.5 border-b-2 border-mist">
+    <a href="/patient{% if not demo_mode %}?demo=0{% endif %}" class="inline-flex items-center rounded-md focus-visible:outline-sky-ink" aria-label="rejoy home">
+      {{ brand_lockup() }}
+    </a>
+
+    <button
+      type="button"
+      @click="notifDrawerOpen = true"
+      class="w-11 h-11 rounded-full bg-white border-2 border-mist hover:border-ink flex items-center justify-center text-ink relative transition-colors flex-none"
+      :aria-label="t('alerts')"
+    >
+      <svg class="w-5 h-5" aria-hidden="true"><use href="#i-bell"/></svg>
+      <span
+        x-show="(notifs.unread_count || 0) > 0"
+        x-cloak
+        class="absolute -top-1 -right-1 min-w-[20px] h-5 px-1 rounded-full bg-coral text-white text-[11px] font-semibold inline-flex items-center justify-center tabular-nums border-2 border-oat"
+        x-text="notifs.unread_count"
+      ></span>
+    </button>
+  </div>
+</header>
+{%- endmacro %}
+
+<!-- Unified Single App Tray: Plan · Medications · Shop · Settings -->
+{% macro patient_single_tray(active_page="plan", demo_mode=true) -%}
+{% set qs = "" if demo_mode else "?demo=0" %}
+<nav
+  aria-label="Main navigation"
+  :class="isDesktopPhonePreview()
+    ? 'mt-5 -mx-4 -mb-4 bg-oat border-t-2 border-mist h-16 px-2 grid grid-cols-4 items-center gap-1'
+    : 'fixed bottom-0 inset-x-0 z-30 md:bottom-4 md:inset-x-auto md:left-1/2 md:-translate-x-1/2 md:w-full md:max-w-[520px] bg-oat/95 backdrop-blur-sm border-t-2 md:border-2 border-mist md:rounded-full md:shadow-pop'"
+  :style="isDesktopPhonePreview() ? '' : 'padding-bottom: env(safe-area-inset-bottom, 0px);'"
+>
+  <div :class="isDesktopPhonePreview() ? 'contents' : 'max-w-[520px] mx-auto h-16 px-2 grid grid-cols-4 items-center gap-1'">
+    <!-- 1. Plan -->
+    {% if active_page == "plan" %}
+    <button
+      type="button"
+      @click="switchTab('plan')"
+      :aria-current="tab === 'plan' ? 'page' : 'true'"
+      class="h-11 rounded-full flex flex-col sm:flex-row items-center justify-center gap-0.5 sm:gap-1.5 text-[11px] sm:text-small font-semibold transition-colors bg-ink text-oat on-ink"
+    >
+      <svg class="w-4 h-4 flex-none" aria-hidden="true"><use href="#i-calendar-days"/></svg>
+      <span class="truncate" x-text="t('nav_plan')">Plan</span>
+    </button>
+    {% else %}
+    <a
+      href="/patient{{ qs }}"
+      class="h-11 rounded-full flex flex-col sm:flex-row items-center justify-center gap-0.5 sm:gap-1.5 text-[11px] sm:text-small font-semibold transition-colors text-slate hover:text-ink"
+    >
+      <svg class="w-4 h-4 flex-none" aria-hidden="true"><use href="#i-calendar-days"/></svg>
+      <span class="truncate" x-text="t('nav_plan')">Plan</span>
+    </a>
+    {% endif %}
+
+    <!-- 2. Medications -->
+    <a
+      href="/medications{{ qs }}"
+      {% if active_page == "medications" %}aria-current="page"{% endif %}
+      class="h-11 rounded-full flex flex-col sm:flex-row items-center justify-center gap-0.5 sm:gap-1.5 text-[11px] sm:text-small font-semibold transition-colors {% if active_page == 'medications' %}bg-ink text-oat on-ink{% else %}text-slate hover:text-ink{% endif %}"
+    >
+      <svg class="w-4 h-4 flex-none" aria-hidden="true"><use href="#i-pill"/></svg>
+      <span class="truncate" x-text="t('nav_meds')">Meds</span>
+    </a>
+
+    <!-- 3. Shop -->
+    <a
+      href="/shop{{ qs }}"
+      {% if active_page == "shop" %}aria-current="page"{% endif %}
+      class="h-11 rounded-full flex flex-col sm:flex-row items-center justify-center gap-0.5 sm:gap-1.5 text-[11px] sm:text-small font-semibold transition-colors {% if active_page == 'shop' %}bg-ink text-oat on-ink{% else %}text-slate hover:text-ink{% endif %}"
+    >
+      <svg class="w-4 h-4 flex-none" aria-hidden="true"><use href="#i-shopping-bag"/></svg>
+      <span class="truncate" x-text="t('nav_shop')">Shop</span>
+    </a>
+
+    <!-- 4. Settings -->
+    <button
+      type="button"
+      @click="settingsOpen = true"
+      :aria-pressed="settingsOpen"
+      class="h-11 rounded-full flex flex-col sm:flex-row items-center justify-center gap-0.5 sm:gap-1.5 text-[11px] sm:text-small font-semibold transition-colors"
+      :class="settingsOpen ? 'bg-ink text-oat on-ink' : 'text-slate hover:text-ink'"
+    >
+      <svg class="w-4 h-4 flex-none" aria-hidden="true"><use href="#i-settings"/></svg>
+      <span class="truncate" x-text="t('nav_settings')">Settings</span>
+    </button>
+  </div>
+</nav>
+{%- endmacro %}
