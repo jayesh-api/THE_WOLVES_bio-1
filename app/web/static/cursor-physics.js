@@ -3,15 +3,12 @@
   const reducedMotion = window.matchMedia && window.matchMedia("(prefers-reduced-motion: reduce)").matches;
   if (reducedMotion) return;
 
-  const isCoarsePointer = window.matchMedia && window.matchMedia("(pointer: coarse)").matches;
-
   const pointer = {
     x: window.innerWidth * 0.5,
     y: window.innerHeight * 0.35,
     vx: 0,
     vy: 0,
     active: false,
-    hoverInteractive: false,
   };
 
   // Spring state registry keyed by DOM element
@@ -45,35 +42,6 @@
     return [nextVal, nextVel];
   }
 
-  // Create flat Rejoy cursor companion dot (hidden until first mousemove on fine pointers)
-  let follower = null;
-  const followerState = { x: pointer.x, y: pointer.y, vx: 0, vy: 0, scale: 1, vscale: 0, opacity: 0 };
-
-  function ensureFollower() {
-    if (isCoarsePointer || follower) return;
-    if (!document.body.dataset.rejoyCursorCompanion) return;
-    follower = document.createElement("div");
-    follower.id = "rejoy-cursor-follower";
-    follower.setAttribute("aria-hidden", "true");
-    follower.style.cssText = [
-      "position:fixed",
-      "top:0",
-      "left:0",
-      "width:14px",
-      "height:14px",
-      "margin:-7px 0 0 -7px",
-      "border-radius:999px",
-      "background:#FFC247",
-      "border:2px solid #1F2A44",
-      "pointer-events:none",
-      "z-index:60",
-      "opacity:0",
-      "will-change:transform,opacity",
-      "transition:opacity 180ms ease",
-    ].join(";");
-    document.body.appendChild(follower);
-  }
-
   function onPointerMove(e) {
     const dx = e.clientX - pointer.x;
     const dy = e.clientY - pointer.y;
@@ -82,23 +50,10 @@
     pointer.x = e.clientX;
     pointer.y = e.clientY;
     pointer.active = true;
-
-    const targetEl = e.target;
-    pointer.hoverInteractive = Boolean(
-      targetEl && targetEl.closest && targetEl.closest("button, a, select, input, textarea, [data-rejoy-character], [data-rejoy-knot]")
-    );
-
-    if (follower) {
-      follower.style.opacity = "0.9";
-    }
   }
 
   function onPointerLeave() {
     pointer.active = false;
-    pointer.hoverInteractive = false;
-    if (follower) {
-      follower.style.opacity = "0";
-    }
   }
 
   // Click / tap spring squish + bounce for characters & pebbles
@@ -160,17 +115,7 @@
     const dt = Math.min(0.033, Math.max(0.008, (now - lastTime) / 1000));
     lastTime = now;
 
-    // 1. Update cursor companion dot
-    if (follower && pointer.active) {
-      [followerState.x, followerState.vx] = stepSpring(followerState.x, followerState.vx, pointer.x + 14, 280, 24, dt);
-      [followerState.y, followerState.vy] = stepSpring(followerState.y, followerState.vy, pointer.y + 14, 280, 24, dt);
-      const targetScale = pointer.hoverInteractive ? 1.65 : 1;
-      [followerState.scale, followerState.vscale] = stepSpring(followerState.scale, followerState.vscale, targetScale, 320, 22, dt);
-      follower.style.transform = `translate3d(${followerState.x.toFixed(1)}px, ${followerState.y.toFixed(1)}px, 0) scale(${followerState.scale.toFixed(3)})`;
-      follower.style.background = pointer.hoverInteractive ? "rgba(255, 194, 71, 0.25)" : "#FFC247";
-    }
-
-    // 2. Character eye tracking + body tilt + squish spring
+    // 1. Character eye tracking + body tilt + squish spring
     document.querySelectorAll("[data-rejoy-character]").forEach((charEl) => {
       const rect = charEl.getBoundingClientRect();
       if (rect.width === 0 || rect.height === 0) return;
@@ -313,7 +258,6 @@
   }
 
   document.addEventListener("DOMContentLoaded", () => {
-    ensureFollower();
     initBlinkers();
     bindInteractiveClicks();
     window.addEventListener("pointermove", onPointerMove, { passive: true });
