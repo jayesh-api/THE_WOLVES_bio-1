@@ -41,28 +41,34 @@
         </div>
       </div>
 
-      <!-- 5-segment Progress Ring + Rhythm Dots -->
+      <!-- 5-segment Progress Ring + Rhythm Dots (Interactive -> opens schedule) -->
       <div class="mt-3.5 bg-white rounded-lg p-3.5 sm:p-4 relative overflow-hidden">
-        <div class="flex items-center gap-3.5">
+        <button
+          type="button"
+          @click="openConfirmedSchedule()"
+          class="w-full text-left flex items-center gap-3.5 rounded-md p-1.5 -m-1.5 hover:bg-oat/60 active:scale-[0.99] transition-all group"
+          :aria-label="`${data.summary.completed} of ${data.summary.total_sessions} sessions confirmed complete. Open schedule`"
+        >
           <div
             class="relative w-20 h-20 sm:w-24 sm:h-24 flex-none flex items-center justify-center"
             role="img"
             :aria-label="`${data.summary.completed} of ${data.summary.total_sessions} sessions confirmed complete`"
           >
             <svg class="w-20 h-20 sm:w-24 sm:h-24 -rotate-90" viewBox="0 0 100 100" aria-hidden="true">
-              <template x-for="(seg, idx) in ringSegments()" :key="idx">
-                <circle
-                  cx="50"
-                  cy="50"
-                  r="40"
-                  fill="none"
-                  stroke-width="10"
-                  stroke-linecap="round"
-                  :stroke="seg.filled ? '#0E6B54' : '#E8EAF1'"
-                  :stroke-dasharray="`${seg.arc} 251.33`"
-                  :stroke-dashoffset="-seg.offset"
-                />
-              </template>
+              {% for idx in range(7) %}
+              <circle
+                cx="50"
+                cy="50"
+                r="40"
+                fill="none"
+                stroke-width="10"
+                stroke-linecap="round"
+                :style="{ display: {{ idx }} < (data.summary.total_sessions || 5) ? '' : 'none' }"
+                :stroke="{{ idx }} < (data.summary.completed || 0) ? '#0E6B54' : '#E8EAF1'"
+                :stroke-dasharray="ringSegmentDasharray()"
+                :stroke-dashoffset="ringSegmentDashoffset({{ idx }})"
+              />
+              {% endfor %}
             </svg>
             <span class="absolute font-display font-semibold text-h2 sm:text-h1 text-ink tabular-nums" x-text="`${data.summary.completed}/${data.summary.total_sessions}`"></span>
           </div>
@@ -73,22 +79,31 @@
             <p class="text-caption sm:text-small text-slate mt-1" x-text="t('completion_disclaimer')">
               Completion shows adherence, not recovery. Your clinician reviews your progress.
             </p>
+            <p class="text-[11px] font-semibold text-evergreen mt-1 inline-flex items-center gap-1">
+              <span>Tap to view day schedule</span>
+              <svg class="w-3.5 h-3.5" aria-hidden="true"><use href="#i-chevron-right"/></svg>
+            </p>
           </div>
-        </div>
+        </button>
 
-        <!-- Weekly Rhythm Strip -->
-        <div class="mt-3 pt-3 border-t-2 border-mist flex items-center justify-between gap-2">
-          <span class="text-caption font-semibold text-slate" x-text="t('this_week')">This week</span>
-            <div class="flex items-center gap-2">
-              <template x-for="sess in data.sessions" :key="'mr-' + sess.planned_session_id">
-                <div class="flex flex-col items-center gap-0.5">
-                  <span class="w-6 h-6 rounded-full flex items-center justify-center" :class="rhythmDotClass(sess)">
-                    <svg x-show="rhythmDotIcon(sess)" class="w-3.5 h-3.5" aria-hidden="true"><use :href="`#i-${rhythmDotIcon(sess)}`"/></svg>
-                  </span>
-                  <span class="text-[10px] leading-none text-slate" x-text="shortWeekday(sess.scheduled_date)"></span>
-                </div>
-              </template>
-            </div>
+        <!-- Weekly Rhythm Strip (Interactive Mon-Fri schedule buttons) -->
+        <div class="mt-3.5 pt-3 border-t-2 border-mist flex items-center justify-between gap-2">
+          <span class="text-caption font-semibold text-slate flex-none" x-text="t('this_week')">This week</span>
+          <div class="flex items-center justify-end gap-1 sm:gap-1.5">
+            <template x-for="sess in data.sessions" :key="'mr-' + sess.planned_session_id">
+              <button
+                type="button"
+                @click="openSessionDetail(sess)"
+                class="min-w-[38px] min-h-[46px] px-1 py-1 rounded-md flex flex-col items-center justify-center gap-0.5 hover:bg-oat active:scale-95 transition-all"
+                :class="isToday(sess.scheduled_date) ? 'bg-oat ring-1 ring-ink/25' : ''"
+                :aria-label="`${formatDayHeader(sess.scheduled_date)}: ${shortExercise(sess.exercise_name)}`"
+              >
+                <span class="w-6 h-6 rounded-full flex items-center justify-center" :class="rhythmDotClass(sess)">
+                  <svg x-show="rhythmDotIcon(sess)" class="w-3.5 h-3.5" aria-hidden="true"><use :href="`#i-${rhythmDotIcon(sess)}`"/></svg>
+                </span>
+                <span class="text-[10px] font-semibold leading-none" :class="isToday(sess.scheduled_date) ? 'text-ink' : 'text-slate'" x-text="shortWeekday(sess.scheduled_date)"></span>
+              </button>
+            </template>
           </div>
         </div>
       </div>
@@ -131,44 +146,54 @@
             </div>
           </div>
 
-          <!-- Progress Ring -->
-          <div class="bg-oat rounded-md p-4 flex items-center gap-4">
+          <!-- Progress Ring (Interactive -> opens schedule) -->
+          <button
+            type="button"
+            @click="openConfirmedSchedule()"
+            class="w-full text-left bg-oat hover:bg-leaf-soft/35 rounded-md p-4 flex items-center gap-4 transition-colors active:scale-[0.99]"
+            :aria-label="`${data.summary.completed} of ${data.summary.total_sessions} sessions confirmed complete. Open schedule`"
+          >
             <div
               class="relative w-24 h-24 flex-none flex items-center justify-center"
               role="img"
               :aria-label="`${data.summary.completed} of ${data.summary.total_sessions} sessions confirmed complete`"
             >
               <svg class="w-24 h-24 -rotate-90" viewBox="0 0 100 100" aria-hidden="true">
-                <template x-for="(seg, idx) in ringSegments()" :key="'d-' + idx">
-                  <circle
-                    cx="50"
-                    cy="50"
-                    r="40"
-                    fill="none"
-                    stroke-width="10"
-                    stroke-linecap="round"
-                    :stroke="seg.filled ? '#0E6B54' : '#E8EAF1'"
-                    :stroke-dasharray="`${seg.arc} 251.33`"
-                    :stroke-dashoffset="-seg.offset"
-                  />
-                </template>
+                {% for idx in range(7) %}
+                <circle
+                  cx="50"
+                  cy="50"
+                  r="40"
+                  fill="none"
+                  stroke-width="10"
+                  stroke-linecap="round"
+                  :style="{ display: {{ idx }} < (data.summary.total_sessions || 5) ? '' : 'none' }"
+                  :stroke="{{ idx }} < (data.summary.completed || 0) ? '#0E6B54' : '#E8EAF1'"
+                  :stroke-dasharray="ringSegmentDasharray()"
+                  :stroke-dashoffset="ringSegmentDashoffset({{ idx }})"
+                />
+                {% endfor %}
               </svg>
               <span class="absolute font-display font-semibold text-h1 text-ink tabular-nums" x-text="`${data.summary.completed}/${data.summary.total_sessions}`"></span>
             </div>
-            <div class="min-w-0">
+            <div class="min-w-0 flex-1">
               <p class="text-body font-semibold text-ink leading-snug">
-                <span x-text="data.summary.completed"></span> of <span x-text="data.summary.total_sessions"></span> sessions confirmed complete
+                <span x-text="data.summary.completed"></span> of <span x-text="data.summary.total_sessions"></span> <span x-text="t('sessions_confirmed')">sessions confirmed complete</span>
               </p>
-              <p class="text-small text-slate mt-1">
+              <p class="text-small text-slate mt-1" x-text="t('completion_disclaimer')">
                 Completion shows adherence, not recovery. Your clinician reviews your progress.
               </p>
+              <p class="text-caption font-semibold text-evergreen mt-1.5 inline-flex items-center gap-1">
+                <span>Tap to view day schedule</span>
+                <svg class="w-3.5 h-3.5" aria-hidden="true"><use href="#i-chevron-right"/></svg>
+              </p>
             </div>
-          </div>
+          </button>
 
           <!-- Weekly Rhythm Strip -->
           <div class="pt-1">
             <div class="flex items-center justify-between mb-2">
-              <span class="text-small font-semibold text-ink">Weekly rhythm</span>
+              <span class="text-small font-semibold text-ink" x-text="t('this_week')">Weekly rhythm</span>
               <span class="text-caption text-slate">Mon 21 – Fri 25 Dec</span>
             </div>
             <div class="grid grid-cols-5 gap-2">
@@ -177,6 +202,8 @@
                   type="button"
                   @click="openSessionDetail(sess)"
                   class="bg-oat/70 hover:bg-oat rounded-md p-2 flex flex-col items-center gap-1 transition-transform active:scale-[0.98]"
+                  :class="isToday(sess.scheduled_date) ? 'ring-2 ring-ink/30 bg-oat' : ''"
+                  :aria-label="`${formatDayHeader(sess.scheduled_date)}: ${shortExercise(sess.exercise_name)}`"
                 >
                   <span class="w-8 h-8 rounded-full flex items-center justify-center" :class="rhythmDotClass(sess)">
                     <svg x-show="rhythmDotIcon(sess)" class="w-4 h-4" aria-hidden="true"><use :href="`#i-${rhythmDotIcon(sess)}`"/></svg>
@@ -233,40 +260,40 @@
         <div
           role="tablist"
           aria-label="Session workspace view"
-          class="bg-white rounded-full p-1 inline-flex items-center gap-1 border border-mist"
+          class="relative z-10 w-full bg-white rounded-full p-1 grid grid-cols-3 items-center gap-1 border-2 border-mist"
         >
           <button
             type="button"
             @click="switchTab('plan')"
             :aria-current="tab === 'plan' ? 'page' : null"
-            class="min-h-[38px] px-4 rounded-full flex items-center gap-1.5 text-small font-semibold transition-colors"
+            class="w-full min-h-[42px] px-2 sm:px-4 rounded-full flex items-center justify-center gap-1.5 text-small font-semibold transition-colors whitespace-nowrap"
             :class="tab === 'plan' ? 'bg-evergreen text-oat' : 'text-slate hover:text-ink'"
           >
-            <svg class="w-4 h-4" aria-hidden="true"><use href="#i-calendar-days"/></svg>
-            <span x-text="t('nav_plan')">Plan</span>
+            <svg class="w-4 h-4 flex-none" aria-hidden="true"><use href="#i-calendar-days"/></svg>
+            <span class="truncate" x-text="t('nav_plan')">Plan</span>
           </button>
           <button
             type="button"
             @click="switchTab('log')"
             :aria-current="tab === 'log' ? 'page' : null"
-            class="min-h-[38px] px-4 rounded-full flex items-center gap-1.5 text-small font-semibold transition-colors"
+            class="w-full min-h-[42px] px-2 sm:px-4 rounded-full flex items-center justify-center gap-1.5 text-small font-semibold transition-colors whitespace-nowrap"
             :class="tab === 'log' ? 'bg-evergreen text-oat' : 'text-slate hover:text-ink'"
           >
-            <svg class="w-4 h-4" aria-hidden="true"><use href="#i-square-pen"/></svg>
-            <span x-text="t('nav_log')">Log</span>
+            <svg class="w-4 h-4 flex-none" aria-hidden="true"><use href="#i-square-pen"/></svg>
+            <span class="truncate" x-text="t('nav_log')">Log</span>
           </button>
           <button
             type="button"
             @click="switchTab('updates')"
             :aria-current="tab === 'updates' ? 'page' : null"
-            class="min-h-[38px] px-4 rounded-full flex items-center gap-1.5 text-small font-semibold transition-colors"
+            class="w-full min-h-[42px] px-2 sm:px-4 rounded-full flex items-center justify-center gap-1.5 text-small font-semibold transition-colors whitespace-nowrap"
             :class="tab === 'updates' ? 'bg-evergreen text-oat' : 'text-slate hover:text-ink'"
           >
-            <svg class="w-4 h-4" aria-hidden="true"><use href="#i-circle-help"/></svg>
-            <span x-text="t('nav_updates')">Updates</span>
+            <svg class="w-4 h-4 flex-none" aria-hidden="true"><use href="#i-circle-help"/></svg>
+            <span class="truncate" x-text="t('nav_updates')">Updates</span>
             <span
               x-show="updatesBadge() > 0"
-              class="min-w-[18px] h-[18px] px-1 rounded-full text-[11px] font-semibold inline-flex items-center justify-center tabular-nums"
+              class="min-w-[18px] h-[18px] px-1 rounded-full text-[11px] font-semibold inline-flex items-center justify-center tabular-nums flex-none"
               :class="tab === 'updates' ? 'bg-oat text-ink' : 'bg-ink text-oat'"
               x-text="updatesBadge()"
             ></span>
@@ -838,7 +865,7 @@
     </button>
   </div>
 
-  <!-- Session Detail Sheet -->
+  <!-- Session Detail / Day Schedule Sheet -->
   <div
     x-show="detailSession"
     x-cloak
@@ -852,21 +879,108 @@
       <div class="w-10 h-1 bg-mist rounded-full mx-auto lg:hidden" aria-hidden="true"></div>
       <div class="flex items-start justify-between gap-2">
         <div>
-          <p class="text-small text-slate" x-text="detailSession ? formatDayHeader(detailSession.scheduled_date) : ''"></p>
-          <h2 id="detail-sheet-title" class="font-display font-semibold text-h2 text-ink">What we have for this day</h2>
+          <p class="text-caption font-semibold text-evergreen uppercase tracking-wide">
+            <span x-text="detailSession ? formatDayHeader(detailSession.scheduled_date) : ''"></span>
+            <span x-show="detailSession && isToday(detailSession.scheduled_date)"> · Today</span>
+          </p>
+          <h2 id="detail-sheet-title" class="font-display font-semibold text-h2 text-ink">Day schedule</h2>
         </div>
         <button type="button" @click="detailSession = null" aria-label="Close details" class="w-12 h-12 rounded-full bg-white flex items-center justify-center text-ink">
           <svg class="w-5 h-5" aria-hidden="true"><use href="#i-x"/></svg>
         </button>
       </div>
 
+      <!-- Quick Mon-Fri Day Switcher -->
+      <div class="grid grid-cols-5 gap-1.5 bg-white/80 rounded-lg p-1.5 border border-mist" role="group" aria-label="Switch day schedule">
+        <template x-for="sess in data.sessions" :key="'ds-' + sess.planned_session_id">
+          <button
+            type="button"
+            @click="openSessionDetail(sess)"
+            class="py-2 px-1 rounded-md flex flex-col items-center gap-1 transition-colors"
+            :class="detailSession && detailSession.planned_session_id === sess.planned_session_id ? 'bg-ink text-oat on-ink' : 'hover:bg-oat text-ink'"
+          >
+            <span class="text-[11px] font-semibold leading-none" x-text="shortWeekday(sess.scheduled_date)"></span>
+            <span class="w-5 h-5 rounded-full flex items-center justify-center text-[10px]" :class="rhythmDotClass(sess)">
+              <svg x-show="rhythmDotIcon(sess)" class="w-3 h-3" aria-hidden="true"><use :href="`#i-${rhythmDotIcon(sess)}`"/></svg>
+            </span>
+          </button>
+        </template>
+      </div>
+
       <template x-if="detailSession">
         <div class="space-y-3">
-          <p class="text-small text-slate">
-            Prescribed: <span x-text="shortExercise(detailSession.exercise_name)"></span> · <span x-text="detailSession.target_reps"></span> reps · <span x-text="detailSession.prescribed_equipment"></span>
-          </p>
+          <!-- Prescribed Schedule Summary Card -->
+          <div class="bg-white rounded-lg p-4 space-y-2.5 border border-mist">
+            <div class="flex items-start justify-between gap-3">
+              <div class="min-w-0">
+                <p class="text-caption font-semibold text-slate">Scheduled exercise</p>
+                <p class="font-display font-semibold text-h2 text-ink" x-text="detailSession.exercise_name"></p>
+              </div>
+              <span class="w-10 h-10 rejoy-pebble flex items-center justify-center flex-none" :class="exerciseBadgeClass(detailSession.exercise_name)" aria-hidden="true">
+                <svg class="w-5 h-5"><use :href="`#i-${exerciseBadgeIcon(detailSession.exercise_name)}`"/></svg>
+              </span>
+            </div>
+
+            <div class="grid grid-cols-2 gap-2 pt-1">
+              <div class="bg-oat rounded-md p-2.5">
+                <p class="text-[11px] font-semibold text-slate">Target</p>
+                <p class="text-small font-semibold text-ink"><span x-text="detailSession.target_reps"></span> reps</p>
+              </div>
+              <div class="bg-oat rounded-md p-2.5">
+                <p class="text-[11px] font-semibold text-slate">Equipment</p>
+                <p class="text-small font-semibold text-ink capitalize" x-text="detailSession.prescribed_equipment"></p>
+              </div>
+            </div>
+
+            <div class="flex flex-wrap gap-2 pt-1">
+              <span class="chip" :class="completionChipClass(detailSession.completion)">
+                <svg aria-hidden="true"><use :href="`#i-${completionIcon(detailSession.completion)}`"/></svg>
+                <span x-text="completionChipLabel(detailSession)"></span>
+              </span>
+              <template x-if="detailSession.concern === 'discomfort'">
+                <span class="chip chip--discomfort">
+                  <svg aria-hidden="true"><use href="#i-circle-alert"/></svg>
+                  <span>Discomfort</span>
+                </span>
+              </template>
+              <template x-if="detailSession.review === 'open'">
+                <span class="chip chip--review-open">
+                  <svg aria-hidden="true"><use href="#i-eye"/></svg>
+                  <span>Needs review</span>
+                </span>
+              </template>
+              <template x-if="detailSession.review === 'reviewed'">
+                <span class="chip chip--reviewed">
+                  <svg aria-hidden="true"><use href="#i-check"/></svg>
+                  <span>Reviewed</span>
+                </span>
+              </template>
+              <template x-if="detailSession.timeliness === 'late'">
+                <span class="chip chip--late">
+                  <svg aria-hidden="true"><use href="#i-clock"/></svg>
+                  <span>Late</span>
+                </span>
+              </template>
+              <template x-if="detailSession.equipment_deviation && detailSession.equipment_used">
+                <span class="chip chip--equipment">
+                  <svg aria-hidden="true"><use href="#i-arrow-left-right"/></svg>
+                  <span x-text="`Used ${detailSession.equipment_used}`"></span>
+                </span>
+              </template>
+            </div>
+
+            <template x-if="detailSession.performed_date || detailSession.submitted_at">
+              <p class="text-caption text-slate pt-1 border-t border-mist">
+                <span x-show="detailSession.performed_date">Performed: <strong class="text-ink" x-text="formatDayHeader(detailSession.performed_date)"></strong></span>
+                <span x-show="detailSession.submitted_at"> · Logged <span x-text="formatShortDt(detailSession.submitted_at)"></span></span>
+              </p>
+            </template>
+          </div>
+
           <template x-if="detailSession.evidence_items.length === 0">
-            <p class="bg-white rounded-lg p-4 text-small text-slate">No activity or report recorded for this day yet.</p>
+            <p class="bg-white rounded-lg p-4 text-small text-slate">
+              Planned for <span class="font-semibold text-ink" x-text="formatDayHeader(detailSession.scheduled_date)"></span>. No activity logged yet — tap <strong class="text-ink">Log for this day</strong> when ready.
+            </p>
           </template>
           <template x-for="(ev, idx) in detailSession.evidence_items" :key="idx">
             <div class="bg-white rounded-lg p-4 space-y-1">
@@ -1151,6 +1265,14 @@
       openSessionDetail(sess) {
         this.detailSession = sess;
       },
+      openConfirmedSchedule() {
+        const list = this.data.sessions || [];
+        if (!list.length) return;
+        const todayStr = (this.data.sim_now || '').slice(0, 10);
+        const todaySess = list.find(s => s.scheduled_date === todayStr);
+        const latestActive = [...list].reverse().find(s => s.completion !== 'upcoming');
+        this.openSessionDetail(todaySess || latestActive || list[0]);
+      },
       openLogForSession(sess) {
         this.detailSession = null;
         this.logResult = null;
@@ -1259,6 +1381,20 @@
           due_today: 'circle-dot',
           upcoming: null
         }[sess.completion];
+      },
+      ringSegmentDasharray() {
+        const total = Math.max(1, (this.data.summary && this.data.summary.total_sessions) || 5);
+        const circ = 2 * Math.PI * 40;
+        const gap = 8;
+        const step = circ / total;
+        const arc = Math.max(4, step - gap);
+        return `${arc} 251.33`;
+      },
+      ringSegmentDashoffset(idx) {
+        const total = Math.max(1, (this.data.summary && this.data.summary.total_sessions) || 5);
+        const circ = 2 * Math.PI * 40;
+        const step = circ / total;
+        return -(idx * step);
       },
       ringSegments() {
         const total = Math.max(1, this.data.summary.total_sessions || 5);

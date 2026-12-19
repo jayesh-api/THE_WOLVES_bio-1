@@ -256,4 +256,56 @@ def test_vercel_entrypoint_and_serverless_sqlite_path(monkeypatch) -> None:
     assert vercel_entry_app.title == "Rejoy"
 
 
+def test_patient_plan_structure_and_interactive_day_schedule(clean_app_env) -> None:
+    import re
+    from html.parser import HTMLParser
+
+    app = create_app()
+    with TestClient(app) as client:
+        _switch(client, "user-arjun")
+        html = client.get("/patient").text
+
+    # No <template> nested inside <svg> (breaks Alpine importNode in browsers)
+    svgs = re.findall(r"<svg[\s\S]*?</svg>", html)
+    assert all("<template" not in s for s in svgs)
+
+    # Full-width 3-column Plan/Log/Updates tab switcher + interactive schedule triggers
+    assert "grid grid-cols-3" in html
+    assert html.count("openConfirmedSchedule()") >= 2
+    assert html.count("openSessionDetail(sess)") >= 3
+    assert "Day schedule" in html
+    assert "Scheduled exercise" in html
+
+    # Verify balanced HTML tags on /patient (no stray </div> closing <main> / x-data early)
+    void = {"meta", "link", "br", "hr", "img", "input", "source", "circle", "path", "rect", "line", "polygon", "polyline", "ellipse", "use"}
+
+    class TagBalanceParser(HTMLParser):
+        def __init__(self) -> None:
+            super().__init__()
+            self.stack: list[str] = []
+            self.errors: list[str] = []
+
+        def handle_starttag(self, tag: str, attrs) -> None:
+            if tag not in void:
+                self.stack.append(tag)
+
+        def handle_endtag(self, tag: str) -> None:
+            if tag in void:
+                return
+            if not self.stack or self.stack[-1] != tag:
+                self.errors.append(f"mismatch:{tag}@{self.getpos()}")
+                while self.stack and self.stack[-1] != tag:
+                    self.stack.pop()
+                if self.stack:
+                    self.stack.pop()
+            else:
+                self.stack.pop()
+
+    parser = TagBalanceParser()
+    parser.feed(html)
+    assert parser.errors == []
+    assert parser.stack == []
+
+
+
 

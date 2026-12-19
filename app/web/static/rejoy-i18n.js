@@ -582,7 +582,7 @@
         return this.windowWidth >= 1024 ? 'desktop' : 'phone';
       },
       isDesktopLayout() {
-        return this.effectiveLayout() === 'desktop';
+        return this.windowWidth >= 768 && this.effectiveLayout() === 'desktop';
       },
       isWideGrid() {
         return this.isDesktopLayout() && this.windowWidth >= 768;
