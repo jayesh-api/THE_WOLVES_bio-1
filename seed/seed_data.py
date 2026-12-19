@@ -1,6 +1,7 @@
 from __future__ import annotations
 
 from sqlalchemy import delete, func, select
+from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import Session
 
 from app.core.clock import DEFAULT_SIM_NOW, parse_dt, set_sim_now
@@ -146,7 +147,10 @@ def ensure_medications_seeded(db: Session, patient_id: str | None = None) -> Non
         created_any = True
 
     if created_any:
-        db.commit()
+        try:
+            db.commit()
+        except IntegrityError:
+            db.rollback()
 
 
 def ensure_seeded(db: Session) -> bool:
@@ -159,70 +163,74 @@ def ensure_seeded(db: Session) -> bool:
     if existing and existing > 0:
         return False
 
-    db.add(User(id="clinician-rao", role="clinician", display_name="Dr. Rao", patient_id=None))
+    try:
+        db.add(User(id="clinician-rao", role="clinician", display_name="Dr. Rao", patient_id=None))
 
-    for user_id, patient_id, name, appt_date in SEED_PATIENTS:
-        db.add(User(id=user_id, role="patient", display_name=name, patient_id=patient_id))
-        db.add(Patient(id=patient_id, name=name, clinician_id="clinician-rao", appointment_date=appt_date))
+        for user_id, patient_id, name, appt_date in SEED_PATIENTS:
+            db.add(User(id=user_id, role="patient", display_name=name, patient_id=patient_id))
+            db.add(Patient(id=patient_id, name=name, clinician_id="clinician-rao", appointment_date=appt_date))
 
-    db.flush()
+        db.flush()
 
-    for _, patient_id, _, _ in SEED_PATIENTS:
-        for sched_date, exercise_name, target_reps, prescribed_eq in WEEK_TEMPLATE:
-            db.add(
-                PlannedSession(
-                    id=f"{patient_id}-{sched_date}",
-                    patient_id=patient_id,
-                    scheduled_date=sched_date,
-                    exercise_name=exercise_name,
-                    target_reps=target_reps,
-                    prescribed_equipment=prescribed_eq,
+        for _, patient_id, _, _ in SEED_PATIENTS:
+            for sched_date, exercise_name, target_reps, prescribed_eq in WEEK_TEMPLATE:
+                db.add(
+                    PlannedSession(
+                        id=f"{patient_id}-{sched_date}",
+                        patient_id=patient_id,
+                        scheduled_date=sched_date,
+                        exercise_name=exercise_name,
+                        target_reps=target_reps,
+                        prescribed_equipment=prescribed_eq,
+                    )
                 )
-            )
 
-    set_sim_now(db, DEFAULT_SIM_NOW)
+        set_sim_now(db, DEFAULT_SIM_NOW)
 
-    # Arjun: Mon completed on time; Tue performed Tue, uploaded Wed 09:00 with resistance band.
-    _add_seeded_event(
-        db,
-        event_id="EVT-ARJUN-101",
-        patient_id="arjun",
-        planned_session_id="arjun-2026-12-21",
-        performed_date="2026-12-21",
-        submitted_at="2026-12-21T18:00:00+05:30",
-        completed_reps=10,
-        equipment_used="mat",
-    )
-    _add_seeded_event(
-        db,
-        event_id="EVT-ARJUN-102",
-        patient_id="arjun",
-        planned_session_id="arjun-2026-12-22",
-        performed_date="2026-12-22",
-        submitted_at="2026-12-23T09:00:00+05:30",
-        completed_reps=10,
-        equipment_used="resistance band",
-    )
+        # Arjun: Mon completed on time; Tue performed Tue, uploaded Wed 09:00 with resistance band.
+        _add_seeded_event(
+            db,
+            event_id="EVT-ARJUN-101",
+            patient_id="arjun",
+            planned_session_id="arjun-2026-12-21",
+            performed_date="2026-12-21",
+            submitted_at="2026-12-21T18:00:00+05:30",
+            completed_reps=10,
+            equipment_used="mat",
+        )
+        _add_seeded_event(
+            db,
+            event_id="EVT-ARJUN-102",
+            patient_id="arjun",
+            planned_session_id="arjun-2026-12-22",
+            performed_date="2026-12-22",
+            submitted_at="2026-12-23T09:00:00+05:30",
+            completed_reps=10,
+            equipment_used="resistance band",
+        )
 
-    # Sana: Mon completed on time; Tue has no record and no explanation.
-    _add_seeded_event(
-        db,
-        event_id="EVT-SANA-101",
-        patient_id="sana",
-        planned_session_id="sana-2026-12-21",
-        performed_date="2026-12-21",
-        submitted_at="2026-12-21T17:30:00+05:30",
-        completed_reps=10,
-        equipment_used="mat",
-    )
+        # Sana: Mon completed on time; Tue has no record and no explanation.
+        _add_seeded_event(
+            db,
+            event_id="EVT-SANA-101",
+            patient_id="sana",
+            planned_session_id="sana-2026-12-21",
+            performed_date="2026-12-21",
+            submitted_at="2026-12-21T17:30:00+05:30",
+            completed_reps=10,
+            equipment_used="mat",
+        )
 
-    db.flush()
+        db.flush()
 
-    now = parse_dt(DEFAULT_SIM_NOW)
-    for _, patient_id, _, _ in SEED_PATIENTS:
-        reconcile_week(patient_id, now, db)
+        now = parse_dt(DEFAULT_SIM_NOW)
+        for _, patient_id, _, _ in SEED_PATIENTS:
+            reconcile_week(patient_id, now, db)
 
-    db.commit()
+        db.commit()
+    except IntegrityError:
+        db.rollback()
+        return False
     ensure_medications_seeded(db)
     return True
 

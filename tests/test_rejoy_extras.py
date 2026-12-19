@@ -338,6 +338,32 @@ def test_pwa_standalone_manifest_sw_and_icons(clean_app_env) -> None:
         assert "addEventListener('fetch'" in sw_res.text
 
 
+def test_postgres_url_normalization_and_prisma_safety(monkeypatch) -> None:
+    from sqlalchemy import NullPool
+
+    from app.config import Settings
+    from app.db import build_engine, normalize_database_url
+
+    cleaned = normalize_database_url(
+        "postgres://user:pass@db.prisma.io:5432/postgres?sslmode=require&pgbouncer=true&connection_limit=1&schema=public"
+    )
+    assert cleaned.startswith("postgresql+psycopg://user:pass@db.prisma.io:5432/postgres?")
+    assert "sslmode=require" in cleaned
+    assert "pgbouncer" not in cleaned
+    assert "connection_limit" not in cleaned
+    assert "schema=" not in cleaned
+
+    monkeypatch.setenv("DATABASE_URL", "prisma+postgres://accelerate.prisma-data.net/?api_key=abc")
+    monkeypatch.setenv("POSTGRES_URL", "postgres://u:p@host/db?sslmode=require&pgbouncer=true")
+    monkeypatch.setenv("VERCEL", "1")
+    assert Settings().database_url == "postgres://u:p@host/db?sslmode=require&pgbouncer=true"
+
+    eng = build_engine()
+    assert isinstance(eng.pool, NullPool)
+    eng.dispose()
+
+
+
 
 
 

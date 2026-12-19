@@ -1,12 +1,24 @@
 from __future__ import annotations
 
+import os
 from collections.abc import Generator
+from urllib.parse import parse_qsl, urlencode, urlsplit, urlunsplit
 
-from sqlalchemy import create_engine
+from sqlalchemy import NullPool, create_engine
 from sqlalchemy.engine import Engine
 from sqlalchemy.orm import DeclarativeBase, Session, sessionmaker
 
 from app.config import settings
+
+_UNSUPPORTED_LIBPQ_PARAMS = {
+    "pgbouncer",
+    "connection_limit",
+    "pool_timeout",
+    "schema",
+    "statement_cache_size",
+    "direct",
+    "supa",
+}
 
 
 class Base(DeclarativeBase):
@@ -14,11 +26,31 @@ class Base(DeclarativeBase):
 
 
 def normalize_database_url(url: str) -> str:
+    rewritten = url
     if url.startswith("postgres://"):
-        return "postgresql+psycopg://" + url[len("postgres://") :]
-    if url.startswith("postgresql://"):
-        return "postgresql+psycopg://" + url[len("postgresql://") :]
-    return url
+        rewritten = "postgresql+psycopg://" + url[len("postgres://") :]
+    elif url.startswith("postgresql://"):
+        rewritten = "postgresql+psycopg://" + url[len("postgresql://") :]
+    elif url.startswith("postgresql+psycopg2://"):
+        rewritten = "postgresql+psycopg://" + url[len("postgresql+psycopg2://") :]
+
+    if not rewritten.startswith("postgresql+psycopg://"):
+        return rewritten
+
+    parts = urlsplit(rewritten)
+    if not parts.query:
+        return rewritten
+    filtered = [(k, v) for k, v in parse_qsl(parts.query, keep_blank_values=True) if k.lower() not in _UNSUPPORTED_LIBPQ_PARAMS]
+    return urlunsplit((parts.scheme, parts.netloc, parts.path, urlencode(filtered), parts.fragment))
+
+
+def _is_serverless() -> bool:
+    return bool(
+        os.getenv("VERCEL")
+        or os.getenv("VERCEL_ENV")
+        or os.getenv("VERCEL_URL")
+        or os.getenv("AWS_LAMBDA_FUNCTION_NAME")
+    )
 
 
 def build_engine(database_url: str | None = None) -> Engine:
@@ -28,7 +60,11 @@ def build_engine(database_url: str | None = None) -> Engine:
     if url.startswith("sqlite"):
         kwargs["connect_args"] = {"check_same_thread": False}
     else:
-        kwargs["pool_pre_ping"] = True
+        kwargs["connect_args"] = {"prepare_threshold": None, "connect_timeout": 8}
+        if _is_serverless():
+            kwargs["poolclass"] = NullPool
+        else:
+            kwargs["pool_pre_ping"] = True
     return create_engine(url, **kwargs)
 
 

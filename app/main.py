@@ -48,10 +48,8 @@ def create_app() -> FastAPI:
     @application.middleware("http")
     async def ensure_ready_middleware(request, call_next):
         nonlocal bootstrapped
-        if not bootstrapped and request.url.path not in ("/health",):
-            _ensure_bootstrap_once()
-            bootstrapped = True
-        elif not bootstrapped and request.url.path == "/health":
+        path = request.url.path
+        if not bootstrapped and not path.startswith("/static/") and path not in ("/manifest.webmanifest", "/sw.js", "/favicon.ico"):
             _ensure_bootstrap_once()
             bootstrapped = True
         return await call_next(request)

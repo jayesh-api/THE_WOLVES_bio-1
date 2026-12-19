@@ -15,8 +15,10 @@ load_dotenv(BASE_DIR / ".env")
 class Settings:
     @property
     def database_url(self) -> str:
-        raw = os.getenv("DATABASE_URL", "").strip()
-        if raw:
+        for env_key in ("DATABASE_URL", "POSTGRES_URL", "DATABASE_URL_POOLED"):
+            raw = os.getenv(env_key, "").strip()
+            if not raw or raw.startswith("prisma+"):
+                continue
             return raw
         if (
             os.getenv("VERCEL")
