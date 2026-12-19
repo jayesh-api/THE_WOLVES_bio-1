@@ -5,6 +5,7 @@ from sqlalchemy.orm import Session
 
 from app.core.clock import DEFAULT_SIM_NOW, parse_dt, set_sim_now
 from app.core.hashing import compute_payload_hash
+from app.core.reconciler import reconcile_week
 from app.models import (
     ActivityEvent,
     AgentRun,
@@ -149,14 +150,9 @@ def ensure_seeded(db: Session) -> bool:
 
     db.flush()
 
-    try:
-        from app.core.reconciler import reconcile_week
-    except ModuleNotFoundError:
-        pass
-    else:
-        now = parse_dt(DEFAULT_SIM_NOW)
-        for _, patient_id, _, _ in SEED_PATIENTS:
-            reconcile_week(patient_id, now, db)
+    now = parse_dt(DEFAULT_SIM_NOW)
+    for _, patient_id, _, _ in SEED_PATIENTS:
+        reconcile_week(patient_id, now, db)
 
     db.commit()
     return True
