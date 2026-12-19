@@ -276,6 +276,10 @@ h2 {
   box-shadow: 8px 8px 0 0 var(--mist);
 }
 
+html[data-rejoy-mobile="1"] [data-rejoy-character] {
+  cursor: default !important;
+}
+
 .btn--secondary {
   background: var(--white);
   color: var(--ink);

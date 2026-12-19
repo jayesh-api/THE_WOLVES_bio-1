@@ -3,6 +3,16 @@
   const reducedMotion = window.matchMedia && window.matchMedia("(prefers-reduced-motion: reduce)").matches;
   if (reducedMotion) return;
 
+  const isCoarsePointer = window.matchMedia && window.matchMedia("(pointer: coarse)").matches;
+
+  function isPhysicsDisabled() {
+    return (
+      isCoarsePointer ||
+      window.innerWidth < 768 ||
+      document.documentElement.dataset.rejoyMobile === "1"
+    );
+  }
+
   const pointer = {
     x: window.innerWidth * 0.5,
     y: window.innerHeight * 0.35,
@@ -11,8 +21,8 @@
     active: false,
   };
 
-  // Spring state registry keyed by DOM element
   const springs = new WeakMap();
+  let wasDisabled = isPhysicsDisabled();
 
   function getSpring(el, defaults) {
     let s = springs.get(el);
@@ -42,11 +52,26 @@
     return [nextVal, nextVel];
   }
 
+  function resetAllTransforms() {
+    const selectors = [
+      "[data-rejoy-character]",
+      "[data-rejoy-eyes]",
+      "[data-rejoy-mouth]",
+      "[data-rejoy-float]",
+      "[data-rejoy-magnet]",
+      "[data-rejoy-knot]",
+      "[data-rejoy-knot-sun]",
+    ];
+    document.querySelectorAll(selectors.join(",")).forEach((el) => {
+      el.style.transform = "";
+      springs.delete(el);
+    });
+  }
+
   function onPointerMove(e) {
-    const dx = e.clientX - pointer.x;
-    const dy = e.clientY - pointer.y;
-    pointer.vx = dx;
-    pointer.vy = dy;
+    if (isPhysicsDisabled()) return;
+    pointer.vx = e.clientX - pointer.x;
+    pointer.vy = e.clientY - pointer.y;
     pointer.x = e.clientX;
     pointer.y = e.clientY;
     pointer.active = true;
@@ -56,9 +81,9 @@
     pointer.active = false;
   }
 
-  // Click / tap spring squish + bounce for characters & pebbles
   function bindInteractiveClicks() {
     document.addEventListener("click", (e) => {
+      if (isPhysicsDisabled()) return;
       const charEl = e.target && e.target.closest ? e.target.closest("[data-rejoy-character]") : null;
       if (charEl) {
         const s = getSpring(charEl);
@@ -66,7 +91,6 @@
         s.vsy -= 2.6;
         s.vy -= 140;
         s.vrot += (Math.random() > 0.5 ? 1 : -1) * 180;
-        charEl.dataset.happyBurst = String(performance.now() + 550);
       }
 
       const knotEl = e.target && e.target.closest ? e.target.closest("[data-rejoy-knot]") : null;
@@ -85,17 +109,20 @@
     });
   }
 
-  // Natural blinking timer for characters
   function scheduleBlink(eyesEl) {
     const delay = 2800 + Math.random() * 3200;
     setTimeout(() => {
       if (!document.body.contains(eyesEl)) return;
+      if (isPhysicsDisabled()) {
+        eyesEl.dataset.blinking = "0";
+        scheduleBlink(eyesEl);
+        return;
+      }
       eyesEl.style.transformBox = "fill-box";
       eyesEl.style.transformOrigin = "center center";
-      const prev = eyesEl.dataset.blinking;
       eyesEl.dataset.blinking = "1";
       setTimeout(() => {
-        eyesEl.dataset.blinking = prev === "2" ? "0" : "0";
+        eyesEl.dataset.blinking = "0";
         scheduleBlink(eyesEl);
       }, 125);
     }, delay);
@@ -114,6 +141,17 @@
   function tick(now) {
     const dt = Math.min(0.033, Math.max(0.008, (now - lastTime) / 1000));
     lastTime = now;
+
+    const disabled = isPhysicsDisabled();
+    if (disabled) {
+      if (!wasDisabled) {
+        resetAllTransforms();
+        wasDisabled = true;
+      }
+      requestAnimationFrame(tick);
+      return;
+    }
+    wasDisabled = false;
 
     // 1. Character eye tracking + body tilt + squish spring
     document.querySelectorAll("[data-rejoy-character]").forEach((charEl) => {
@@ -169,7 +207,7 @@
       charEl.style.transform = `translate3d(${cs.x.toFixed(2)}px, ${cs.y.toFixed(2)}px, 0) rotate(${cs.rot.toFixed(2)}deg) scale(${cs.sx.toFixed(3)}, ${cs.sy.toFixed(3)})`;
     });
 
-    // 3. Floating decorative Rejoy shapes (Pebble, Petal, Arch, Orb)
+    // 2. Floating decorative Rejoy shapes (Pebble, Petal, Arch, Orb, dots)
     document.querySelectorAll("[data-rejoy-float]").forEach((el) => {
       const rect = el.getBoundingClientRect();
       if (rect.width === 0) return;
@@ -199,7 +237,7 @@
       el.style.transform = `translate3d(${s.x.toFixed(2)}px, ${s.y.toFixed(2)}px, 0) rotate(${s.rot.toFixed(2)}deg)`;
     });
 
-    // 4. Magnetic hover elements (pebble badges, user cards, interactive sun dot)
+    // 3. Magnetic hover elements
     document.querySelectorAll("[data-rejoy-magnet]").forEach((el) => {
       const rect = el.getBoundingClientRect();
       if (rect.width === 0) return;
@@ -224,7 +262,7 @@
       el.style.transform = `translate3d(${s.x.toFixed(2)}px, ${s.y.toFixed(2)}px, 0)`;
     });
 
-    // 5. Knot -> Loop -> Sun interactive arc
+    // 4. Knot -> Loop -> Sun interactive arc
     document.querySelectorAll("[data-rejoy-knot]").forEach((knotEl) => {
       const sun = knotEl.querySelector("[data-rejoy-knot-sun]");
       const rect = knotEl.getBoundingClientRect();
