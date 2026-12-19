@@ -16,7 +16,6 @@
     :class="isDesktopLayout() ? (isWideGrid() ? 'max-w-[1160px] px-4 md:px-6 pt-4 pb-28' : 'max-w-[540px] px-4 pt-4 pb-28') : (isDesktopPhonePreview() ? 'max-w-[430px] my-6 p-4 rejoy-phone-frame pb-4 relative overflow-hidden' : 'max-w-[430px] px-4 pt-3.5 pb-28')"
   >
     {{ patient_top_bar(demo_mode=demo_mode) }}
-    {% include "_voice_assistant.html" %}
 
     <!-- Mobile / Phone Header Summary (phone-optimized art + clean spacing) -->
     <header class="mb-5" x-show="!isDesktopLayout()">
@@ -997,6 +996,7 @@
 
   {% include "_patient_settings_modal.html" %}
 </div>
+{% include "_voice_assistant.html" %}
 
 <script id="initial-patient-data" type="application/json">{{ initial_json | tojson }}</script>
 <script>

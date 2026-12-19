@@ -51,36 +51,6 @@ class Settings:
         except ValueError:
             return 20.0
 
-    @property
-    def is_vercel_runtime(self) -> bool:
-        return bool(os.getenv("VERCEL") or os.getenv("VERCEL_ENV") or os.getenv("VERCEL_URL"))
-
-    @property
-    def auth_username(self) -> str:
-        return os.getenv("APP_LOGIN_USERNAME", "").strip()
-
-    @property
-    def auth_password(self) -> str:
-        return os.getenv("APP_LOGIN_PASSWORD", "")
-
-    @property
-    def auth_username_hash(self) -> str:
-        return os.getenv("APP_LOGIN_USERNAME_HASH", "").strip()
-
-    @property
-    def auth_password_hash(self) -> str:
-        return os.getenv("APP_LOGIN_PASSWORD_HASH", "").strip()
-
-    @property
-    def auth_configured(self) -> bool:
-        has_user = bool(self.auth_username_hash or self.auth_username)
-        has_pass = bool(self.auth_password_hash or self.auth_password)
-        return has_user and has_pass
-
-    @property
-    def login_required(self) -> bool:
-        return self.auth_configured or self.is_vercel_runtime
-
 
 settings = Settings()
 

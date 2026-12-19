@@ -37,19 +37,12 @@ class ReportExtraction(BaseModel):
 
 
 class GeminiClient:
-    """Thin Gemini wrapper with configurable temperature and >=10s API deadline."""
+    """Thin Gemini wrapper enforcing temperature=0 and >=10s API deadline."""
 
-    def __init__(
-        self,
-        api_key: str | None = None,
-        model: str | None = None,
-        timeout_s: float = 12.0,
-        temperature: float = 0.0,
-    ) -> None:
+    def __init__(self, api_key: str | None = None, model: str | None = None, timeout_s: float = 12.0) -> None:
         self.api_key = api_key if api_key is not None else settings.gemini_api_key
         self.model = model or settings.gemini_model
         self.timeout_s = max(10.0, float(timeout_s))
-        self.temperature = float(temperature)
 
     def generate(self, prompt: str) -> str:
         if not self.api_key:
@@ -65,7 +58,7 @@ class GeminiClient:
             model=self.model,
             contents=prompt,
             config=types.GenerateContentConfig(
-                temperature=self.temperature,
+                temperature=0.0,
                 response_mime_type="application/json",
             ),
         )
@@ -89,7 +82,7 @@ class GeminiClient:
                 types.Part.from_bytes(data=audio_bytes, mime_type=clean_mime),
             ],
             config=types.GenerateContentConfig(
-                temperature=self.temperature,
+                temperature=0.0,
                 response_mime_type="application/json",
             ),
         )

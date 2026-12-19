@@ -1,7 +1,7 @@
 {% extends "base.html" %}
 {% from "_macros.html" import bounce_pumped, brand_lockup, five_dots, sol_happy, sprout_proud %}
 
-{% block title %}Rejoy — {% if locked %}Sign in{% else %}Choose a workspace{% endif %}{% endblock %}
+{% block title %}Rejoy — Choose a demo user{% endblock %}
 
 {% block body %}
 <main id="main-content" class="flex-1 w-full max-w-[960px] mx-auto px-4 lg:px-6 pt-6 pb-10 flex flex-col justify-between">
@@ -47,117 +47,20 @@
 
       <div class="space-y-3">
         {{ brand_lockup(show_tagline=true) }}
-        {% if locked %}
         <h1 class="text-h1 lg:text-[34px] lg:leading-[40px] font-display font-semibold text-ink pt-1">
-          Sign in to <span data-rejoy-magnet data-magnet-strength="5" class="inline-block bg-sun px-2.5 py-0.5 rounded-md rotate-2 text-ink">Rejoy</span>
+          Choose a <span data-rejoy-magnet data-magnet-strength="5" class="inline-block bg-sun px-2.5 py-0.5 rounded-md rotate-2 text-ink">demo</span> user
         </h1>
         <p class="text-body text-slate">
-          Follows your recovery week, clarifies gaps kindly, and connects you to Gemini AI &amp; clinician tools.
+          Follows your recovery week, clarifies gaps kindly, and brings concerns to your clinician. No password needed.
         </p>
-        {% else %}
-        <h1 class="text-h1 lg:text-[34px] lg:leading-[40px] font-display font-semibold text-ink pt-1">
-          Choose a <span data-rejoy-magnet data-magnet-strength="5" class="inline-block bg-sun px-2.5 py-0.5 rounded-md rotate-2 text-ink">workspace</span>
-        </h1>
-        <p class="text-body text-slate">
-          Follows your recovery week, clarifies gaps kindly, and brings concerns to your clinician.
-        </p>
-        {% endif %}
         <div class="pt-1">
           {{ five_dots() }}
         </div>
       </div>
     </section>
 
-    <!-- Right / Bottom: Password Gate OR Unlocked User Switcher -->
-    {% if locked %}
-    <section class="lg:col-span-6" x-data="passwordLoginView()" aria-label="Account sign in">
-      <div class="bg-white rounded-xl p-6 sm:p-7 border-2 border-ink shadow-pop space-y-5">
-        <div class="flex items-center justify-between gap-2">
-          <div>
-            <span class="inline-flex items-center gap-1.5 px-3 py-1 rounded-full bg-leaf-soft text-leaf-ink text-caption font-semibold">
-              <svg class="w-3.5 h-3.5" aria-hidden="true"><use href="#i-lock"/></svg>
-              <span>Protected access</span>
-            </span>
-            <h2 class="font-display font-semibold text-h2 text-ink mt-2">Enter credentials</h2>
-          </div>
-        </div>
-
-        {% if not auth_configured %}
-        <div role="alert" class="bg-coral-soft border-2 border-coral-ink rounded-md p-3.5 text-small text-ink">
-          Server login credentials are not configured yet. Set <code>APP_LOGIN_USERNAME_HASH</code> and <code>APP_LOGIN_PASSWORD_HASH</code> in environment variables.
-        </div>
-        {% endif %}
-
-        <form @submit.prevent="submitLogin()" class="space-y-4" autocomplete="on">
-          <div>
-            <label for="login-username" class="block text-small font-semibold text-ink mb-1.5">Username</label>
-            <input
-              id="login-username"
-              name="username"
-              type="text"
-              x-model="username"
-              required
-              autocomplete="username"
-              autocapitalize="none"
-              spellcheck="false"
-              placeholder="Enter username"
-              class="field-input"
-              :disabled="busy"
-            >
-          </div>
-
-          <div>
-            <label for="login-password" class="block text-small font-semibold text-ink mb-1.5">Password</label>
-            <div class="relative">
-              <input
-                id="login-password"
-                name="password"
-                :type="showPassword ? 'text' : 'password'"
-                x-model="password"
-                required
-                autocomplete="current-password"
-                placeholder="Enter password"
-                class="field-input pr-12"
-                :disabled="busy"
-              >
-              <button
-                type="button"
-                @click="showPassword = !showPassword"
-                class="absolute right-2 top-1/2 -translate-y-1/2 w-10 h-10 rounded-md flex items-center justify-center text-slate hover:text-ink"
-                :aria-label="showPassword ? 'Hide password' : 'Show password'"
-              >
-                <svg class="w-5 h-5" aria-hidden="true"><use :href="showPassword ? '#i-eye-off' : '#i-eye'"/></svg>
-              </button>
-            </div>
-          </div>
-
-          <div x-show="error" x-cloak role="alert" class="field-error-box">
-            <svg class="w-4 h-4 text-coral-ink flex-none mt-0.5" aria-hidden="true"><use href="#i-circle-alert"/></svg>
-            <span x-text="error"></span>
-          </div>
-
-          <button type="submit" :disabled="busy" class="btn btn--primary w-full min-h-[52px]">
-            <svg class="w-4 h-4" aria-hidden="true"><use href="#i-lock"/></svg>
-            <span x-text="busy ? 'Signing in…' : 'Sign in'"></span>
-          </button>
-        </form>
-      </div>
-    </section>
-    {% else %}
-    <section class="lg:col-span-6 space-y-3" x-data="signInView()" aria-label="Account workspaces">
-      {% if login_required %}
-      <div class="flex items-center justify-between gap-2 pb-1">
-        <span class="inline-flex items-center gap-1.5 px-3 py-1 rounded-full bg-leaf-soft text-leaf-ink text-caption font-semibold">
-          <svg class="w-3.5 h-3.5" aria-hidden="true"><use href="#i-check"/></svg>
-          <span>Authenticated</span>
-        </span>
-        <button type="button" @click="logout()" class="btn btn--soft min-h-[38px] px-3.5 text-caption">
-          <svg class="w-3.5 h-3.5" aria-hidden="true"><use href="#i-log-out"/></svg>
-          <span>Lock &amp; sign out</span>
-        </button>
-      </div>
-      {% endif %}
-
+    <!-- Right / Bottom: Demo User Cards -->
+    <section class="lg:col-span-6 space-y-3" x-data="signInView()" aria-label="Demo accounts">
       {% set avatar_tints = ["bg-leaf-soft", "bg-sky-soft", "bg-sun-soft", "bg-dusk-soft"] %}
       {% for u in users %}
       {% set tint = avatar_tints[loop.index0 % 4] %}
@@ -187,7 +90,6 @@
         <span x-text="error"></span>
       </div>
     </section>
-    {% endif %}
   </div>
 
   <footer class="mt-8 pt-4 border-t-2 border-mist flex flex-col items-center gap-3 text-center text-caption text-slate">
@@ -197,44 +99,6 @@
 </main>
 
 <script>
-  function passwordLoginView() {
-    return {
-      username: '',
-      password: '',
-      showPassword: false,
-      busy: false,
-      error: '',
-      async submitLogin() {
-        const u = (this.username || '').trim();
-        const p = this.password || '';
-        if (!u || !p) {
-          this.error = 'Enter both username and password.';
-          return;
-        }
-        this.busy = true;
-        this.error = '';
-        try {
-          const res = await fetch('/api/auth/login', {
-            method: 'POST',
-            headers: { 'Content-Type': 'application/json' },
-            body: JSON.stringify({ username: u, password: p })
-          });
-          const data = await res.json();
-          if (!res.ok) {
-            this.error = data.detail || 'Invalid username or password.';
-            this.busy = false;
-            return;
-          }
-          const qs = window.location.search || '';
-          window.location.href = (data.redirect || '/') + qs;
-        } catch (err) {
-          this.error = 'Connection error. Please try again.';
-          this.busy = false;
-        }
-      }
-    };
-  }
-
   function signInView() {
     return {
       busy: false,
@@ -250,7 +114,7 @@
           });
           const data = await res.json();
           if (!res.ok) {
-            this.error = data.detail || 'Could not open workspace.';
+            this.error = data.detail || 'Could not switch user.';
             this.busy = false;
             return;
           }
@@ -259,13 +123,6 @@
         } catch (err) {
           this.error = 'Connection error. Please try again.';
           this.busy = false;
-        }
-      },
-      async logout() {
-        try {
-          await fetch('/api/auth/logout', { method: 'POST' });
-        } finally {
-          window.location.href = '/' + (window.location.search || '');
         }
       }
     };
