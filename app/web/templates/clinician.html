@@ -13,7 +13,7 @@
     <!-- Top Header -->
     <header class="flex flex-wrap items-center justify-between gap-3 pb-4 mb-6 border-b-2 border-mist">
       <div class="flex items-center gap-3">
-        <a href="/" class="inline-flex items-center rounded-md" aria-label="RehabTrack home">
+        <a href="/{% if not demo_mode %}?demo=0{% endif %}" class="inline-flex items-center rounded-md" aria-label="RehabTrack home">
           {{ brand_lockup() }}
         </a>
         <span class="text-small text-slate">·</span>
@@ -549,7 +549,7 @@
                 </div>
               </div>
 
-              <div class="overflow-x-auto">
+              <div class="hidden md:block">
                 <table class="w-full text-left border-collapse">
                   <caption class="sr-only">Clinic escalation rules</caption>
                   <thead>
@@ -572,7 +572,73 @@
                   </tbody>
                 </table>
               </div>
+
+              <div class="md:hidden space-y-2">
+                <template x-for="[key, r] in Object.entries(selected.clinic_rules)" :key="'mr-' + key">
+                  <div class="bg-oat/60 rounded-md p-3 space-y-1 text-small">
+                    <div class="flex items-center justify-between gap-2">
+                      <span class="font-semibold text-ink" x-text="r.label"></span>
+                      <span class="text-caption font-semibold text-ink capitalize" x-text="`${r.priority} · ${ruleTiming(r)}`"></span>
+                    </div>
+                    <p class="text-caption text-slate" x-text="r.description"></p>
+                  </div>
+                </template>
+              </div>
             </section>
+
+            {% if demo_mode %}
+            {# Simulation tools (collapsible, not rendered when ?demo=0) #}
+            <section aria-label="Demo simulation tools" class="bg-mist rounded-card p-5 space-y-4">
+              <div class="flex flex-wrap items-center justify-between gap-2">
+                <button
+                  type="button"
+                  @click="demoOpen = !demoOpen"
+                  :aria-expanded="demoOpen"
+                  class="flex items-center gap-2 text-left min-h-[48px] font-display font-semibold text-h2 text-ink"
+                >
+                  <svg class="w-5 h-5 text-slate" aria-hidden="true"><use href="#i-wrench"/></svg>
+                  <span>Demo tools. Not part of the product.</span>
+                  <svg class="w-4 h-4 transition-transform" :class="demoOpen ? 'rotate-180' : ''" aria-hidden="true"><use href="#i-chevron-down"/></svg>
+                </button>
+                <span class="text-caption text-slate" x-text="`Simulated clock: ${clockLabel()} IST`"></span>
+              </div>
+
+              <div x-show="demoOpen" x-cloak class="space-y-4 pt-2 border-t-2 border-oat anim-fade">
+                <div class="sr-only" aria-live="polite" x-text="scenarioStatus"></div>
+                <p x-show="scenarioStatus" class="bg-white rounded-md p-3 text-small text-ink" x-text="scenarioStatus"></p>
+
+                <!-- Switch user -->
+                <div>
+                  <p class="text-caption font-semibold text-slate mb-2">Switch user</p>
+                  <div class="flex flex-wrap gap-2">
+                    <button type="button" @click="switchDemoUser('user-meera')" class="btn btn--soft bg-white text-small">Meera (Patient)</button>
+                    <button type="button" @click="switchDemoUser('user-arjun')" class="btn btn--soft bg-white text-small">Arjun (Patient)</button>
+                    <button type="button" @click="switchDemoUser('user-sana')" class="btn btn--soft bg-white text-small">Sana (Patient)</button>
+                    <button type="button" @click="switchDemoUser('clinician-rao')" class="btn btn--soft bg-white text-small">Dr. Rao (Clinician)</button>
+                  </div>
+                </div>
+
+                <!-- Scenario controls -->
+                <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-2">
+                  <button type="button" @click="simMeeraStep1()" class="btn btn--soft bg-white text-small">Phone uploads Mon twice</button>
+                  <button type="button" @click="simMeeraStep2()" class="btn btn--soft bg-white text-small">Meera reports Tuesday discomfort</button>
+                  <button type="button" @click="simRunMeeraFull()" class="btn btn--primary text-small">Run full Meera scenario</button>
+                  <button type="button" @click="simAdvanceEod()" class="btn btn--soft bg-white text-small">Advance to end of day</button>
+                  <button type="button" @click="simSweep()" class="btn btn--soft bg-white text-small">Run sweep now</button>
+                  <button type="button" @click="openResetModal()" class="btn btn--careful text-small">Reset demo data</button>
+                </div>
+
+                <!-- Set clock -->
+                <div class="flex flex-wrap items-end gap-2 pt-2">
+                  <div>
+                    <label for="sim-clock-input" class="block text-caption font-semibold text-slate mb-1">Set simulated clock (IST)</label>
+                    <input id="sim-clock-input" type="datetime-local" x-model="clockDraft" class="field-input min-h-[48px] py-2 text-small">
+                  </div>
+                  <button type="button" @click="simSetClock()" class="btn btn--secondary min-h-[48px] text-small">Set clock</button>
+                </div>
+              </div>
+            </section>
+            {% endif %}
           </div>
         </template>
       </section>
@@ -707,6 +773,28 @@
       </template>
     </div>
   </div>
+
+  {% if demo_mode %}
+  <!-- Reset Confirmation Dialog -->
+  <div
+    x-show="resetConfirmOpen"
+    x-cloak
+    @keydown.escape.window="resetConfirmOpen = false"
+    class="fixed inset-0 z-50 flex items-center justify-center p-4 bg-ink/60 anim-fade"
+    role="dialog"
+    aria-modal="true"
+    aria-labelledby="c-reset-dlg-title"
+  >
+    <div class="w-full max-w-[420px] bg-oat rounded-xl p-6 space-y-4">
+      <h2 id="c-reset-dlg-title" class="font-display font-semibold text-h2 text-ink">Reset demo data?</h2>
+      <p class="text-body text-ink">This restores the seeded week. Saved public source copies are kept.</p>
+      <div class="flex gap-3">
+        <button type="button" x-ref="keepBtn" @click="resetConfirmOpen = false" class="btn btn--secondary flex-1">Keep current data</button>
+        <button type="button" @click="simReset()" class="btn btn--careful flex-1">Reset demo data</button>
+      </div>
+    </div>
+  </div>
+  {% endif %}
 </div>
 
 <script id="initial-clinician-patients" type="application/json">{{ patients_summary | tojson }}</script>
@@ -735,6 +823,10 @@
       toastTimer: null,
       pulseNeedsReview: false,
       reviewLiveAnnouncement: '',
+      demoOpen: true,
+      resetConfirmOpen: false,
+      scenarioStatus: '',
+      clockDraft: initialSelected ? initialSelected.sim_now.slice(0, 16) : '2026-12-23T10:30',
       init() {},
       showToast(msg) {
         if (!msg) return;
@@ -998,6 +1090,100 @@
         if (r.escalation_hours) return `After ${r.escalation_hours}h`;
         if (r.consecutive_count) return `${r.consecutive_count} consecutive`;
         return 'Info only';
+      },
+      async switchDemoUser(userId) {
+        const res = await fetch('/api/auth/switch', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ user_id: userId })
+        });
+        const d = await res.json();
+        if (res.ok) window.location.href = d.redirect;
+      },
+      async simMeeraStep1() {
+        const res = await fetch('/api/sim/meera-step1', { method: 'POST' });
+        const d = await res.json();
+        await this.selectPatient('meera');
+        await this.reloadListOnly();
+        this.showToast(d.toast || 'Counted once.');
+      },
+      async simMeeraStep2() {
+        await fetch('/api/sim/meera-step2', { method: 'POST' });
+        await this.selectPatient('meera');
+        await this.reloadListOnly();
+        this.showToast('Discomfort report saved.');
+      },
+      async simRunMeeraFull() {
+        this.scenarioStatus = 'Step 1 of 3: Resetting demo week…';
+        await fetch('/api/sim/reset', { method: 'POST' });
+        await this.selectPatient('meera');
+        await this.reloadListOnly();
+        await new Promise(r => setTimeout(r, 800));
+        this.scenarioStatus = 'Step 2 of 3: Phone uploading Monday twice (EVT-101)…';
+        const s1 = await fetch('/api/sim/meera-step1', { method: 'POST' }).then(r => r.json());
+        await this.selectPatient('meera');
+        await this.reloadListOnly();
+        this.showToast(s1.toast || 'Counted once.');
+        await new Promise(r => setTimeout(r, 900));
+        this.scenarioStatus = 'Step 3 of 3: Recording Tuesday discomfort report…';
+        await fetch('/api/sim/meera-step2', { method: 'POST' });
+        await this.selectPatient('meera');
+        await this.reloadListOnly();
+        this.scenarioStatus = 'Scenario complete. Mon counted once; Tue discomfort open for review.';
+      },
+      async simAdvanceEod() {
+        const res = await fetch('/api/sim/advance-eod', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({})
+        });
+        const d = await res.json();
+        await this.reloadAll();
+        if (this.selected) this.clockDraft = this.selected.sim_now.slice(0, 16);
+        this.showToast(d.toast);
+      },
+      async simSweep() {
+        const res = await fetch('/api/sim/sweep', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({})
+        });
+        const d = await res.json();
+        await this.reloadAll();
+        this.showToast(d.toast);
+      },
+      async simSetClock() {
+        if (!this.clockDraft) return;
+        const iso = this.clockDraft.length === 16 ? `${this.clockDraft}:00+05:30` : this.clockDraft;
+        const res = await fetch('/api/sim/clock', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ sim_now: iso })
+        });
+        const d = await res.json();
+        if (res.ok) {
+          await this.reloadAll();
+          this.showToast(d.toast);
+        }
+      },
+      openResetModal() {
+        this.resetConfirmOpen = true;
+        this.$nextTick(() => { if (this.$refs.keepBtn) this.$refs.keepBtn.focus(); });
+      },
+      async simReset() {
+        this.resetConfirmOpen = false;
+        this.scenarioStatus = '';
+        await fetch('/api/sim/reset', { method: 'POST' });
+        await this.reloadAll();
+        if (this.selected) this.clockDraft = this.selected.sim_now.slice(0, 16);
+        this.showToast('Demo data reset.');
+      },
+      async reloadListOnly() {
+        const listRes = await fetch('/api/clinician/patients');
+        if (listRes.ok) {
+          const listJson = await listRes.json();
+          this.patientsList = listJson.patients || [];
+        }
       }
     };
   }

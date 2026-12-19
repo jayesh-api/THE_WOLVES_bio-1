@@ -12,16 +12,16 @@
   <main id="main-content" class="flex-1 w-full max-w-[430px] mx-auto px-4 pt-4 pb-28">
     <!-- Header (scrolls away, not sticky) -->
     <header class="mb-6">
-      <div class="flex items-center justify-between gap-2 mb-4">
-        <a href="/" class="inline-flex items-center rounded-md focus-visible:outline-sky-ink" aria-label="RehabTrack home">
+      <div class="flex flex-wrap items-center justify-between gap-2 mb-4">
+        <a href="/{% if not demo_mode %}?demo=0{% endif %}" class="inline-flex items-center rounded-md focus-visible:outline-sky-ink" aria-label="RehabTrack home">
           {{ brand_lockup() }}
         </a>
-        <div class="flex items-center gap-2">
+        <div class="flex flex-wrap items-center gap-2">
           {% if demo_mode %}
-          <span class="inline-flex items-center gap-1.5 px-3 py-1 rounded-full bg-white border-2 border-mist text-caption text-slate">
-            <svg class="w-3.5 h-3.5" aria-hidden="true"><use href="#i-clock"/></svg>
+          <span class="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full bg-white border-2 border-mist text-caption text-slate">
+            <svg class="w-3.5 h-3.5 flex-none" aria-hidden="true"><use href="#i-clock"/></svg>
             <span x-text="clockLabel()"></span>
-            <span class="text-slate">· Simulated</span>
+            <span>· Simulated</span>
           </span>
           {% endif %}
           <a href="/{% if not demo_mode %}?demo=0{% endif %}" class="btn--link">Switch user</a>
@@ -310,8 +310,8 @@
           </fieldset>
 
           <!-- Reps & Equipment -->
-          <div class="grid grid-cols-2 gap-3">
-            <div>
+          <div class="grid grid-cols-1 min-[410px]:grid-cols-2 gap-3">
+            <div class="min-w-0">
               <label for="log-reps" class="block text-small font-semibold text-ink mb-1.5">Reps</label>
               <div class="flex items-center gap-1.5">
                 <button type="button" @click="stepReps(-1)" aria-label="Decrease reps" class="w-12 h-14 flex-none rounded-md bg-white border-2 border-ink flex items-center justify-center text-ink">
@@ -326,7 +326,7 @@
                   placeholder="—"
                   x-model="form.completed_reps"
                   aria-describedby="reps-help"
-                  class="field-input text-center px-1"
+                  class="field-input min-w-0 flex-1 text-center px-1"
                 >
                 <button type="button" @click="stepReps(1)" aria-label="Increase reps" class="w-12 h-14 flex-none rounded-md bg-white border-2 border-ink flex items-center justify-center text-ink">
                   <svg class="w-5 h-5" aria-hidden="true"><use href="#i-plus"/></svg>
@@ -335,7 +335,7 @@
               <p id="reps-help" class="text-caption text-slate mt-1">Optional. Leave blank if you're not sure.</p>
             </div>
 
-            <div>
+            <div class="min-w-0">
               <label for="log-equipment" class="block text-small font-semibold text-ink mb-1.5">Equipment</label>
               <select id="log-equipment" x-model="form.equipment_used" aria-describedby="eq-help" class="field-select">
                 <option value="mat">Mat</option>
@@ -644,13 +644,31 @@
       <div class="sr-only" aria-live="polite" x-text="scenarioStatus"></div>
       <p x-show="scenarioStatus" class="bg-white rounded-md p-3 text-small text-ink" x-text="scenarioStatus"></p>
 
+      <div>
+        <p class="text-caption font-semibold text-slate mb-1.5">Switch user</p>
+        <div class="grid grid-cols-2 gap-2">
+          <button type="button" @click="switchDemoUser('user-meera')" class="btn btn--soft bg-white text-small px-2">Meera</button>
+          <button type="button" @click="switchDemoUser('user-arjun')" class="btn btn--soft bg-white text-small px-2">Arjun</button>
+          <button type="button" @click="switchDemoUser('user-sana')" class="btn btn--soft bg-white text-small px-2">Sana</button>
+          <button type="button" @click="switchDemoUser('clinician-rao')" class="btn btn--soft bg-white text-small px-2">Dr. Rao</button>
+        </div>
+      </div>
+
       <div class="grid grid-cols-2 gap-2">
         <button type="button" @click="simMeeraStep1()" class="btn btn--soft text-small px-3">Phone uploads Mon twice</button>
         <button type="button" @click="simMeeraStep2()" class="btn btn--soft text-small px-3">Meera reports Tue pain</button>
         <button type="button" @click="simRunMeeraFull()" class="btn btn--primary col-span-2 text-small">Run full Meera scenario</button>
         <button type="button" @click="simAdvanceEod()" class="btn btn--soft text-small px-3">Advance to end of day</button>
         <button type="button" @click="simSweep()" class="btn btn--soft text-small px-3">Run sweep now</button>
-        <button type="button" @click="resetConfirmOpen = true" class="btn btn--careful col-span-2 text-small">Reset demo data</button>
+        <button type="button" @click="openResetModal()" class="btn btn--careful col-span-2 text-small">Reset demo data</button>
+      </div>
+
+      <div class="flex items-end gap-2 pt-1">
+        <div class="flex-1">
+          <label for="p-sim-clock" class="block text-caption font-semibold text-slate mb-1">Set clock (IST)</label>
+          <input id="p-sim-clock" type="datetime-local" x-model="clockDraft" class="field-input min-h-[48px] py-2 text-small">
+        </div>
+        <button type="button" @click="simSetClock()" class="btn btn--secondary min-h-[48px] text-small">Set</button>
       </div>
     </div>
   </div>
@@ -697,6 +715,7 @@
       toast: '',
       toastTimer: null,
       clarifDrafts: {},
+      clockDraft: initial.sim_now.slice(0, 16),
       completionOptions: [
         { value: 'completed', label: 'Completed' },
         { value: 'partial', label: 'Part of it' },
@@ -1018,7 +1037,35 @@
         this.logResult = null;
         await fetch('/api/sim/reset', { method: 'POST' });
         await this.refreshWeek();
+        this.clockDraft = this.data.sim_now.slice(0, 16);
         this.showToast('Demo data reset.');
+      },
+      async switchDemoUser(userId) {
+        const res = await fetch('/api/auth/switch', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ user_id: userId })
+        });
+        const d = await res.json();
+        if (res.ok) window.location.href = d.redirect;
+      },
+      async simSetClock() {
+        if (!this.clockDraft) return;
+        const iso = this.clockDraft.length === 16 ? `${this.clockDraft}:00+05:30` : this.clockDraft;
+        const res = await fetch('/api/sim/clock', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ sim_now: iso })
+        });
+        const d = await res.json();
+        if (res.ok) {
+          await this.refreshWeek();
+          this.showToast(d.toast);
+        }
+      },
+      openResetModal() {
+        this.resetConfirmOpen = true;
+        this.$nextTick(() => { if (this.$refs.keepBtn) this.$refs.keepBtn.focus(); });
       }
     };
   }
