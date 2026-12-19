@@ -1,17 +1,1005 @@
 {% extends "base.html" %}
 {% from "_macros.html" import brand_lockup %}
 
-{% block title %}RehabTrack — Clinician{% endblock %}
+{% block title %}RehabTrack — Clinician Dashboard{% endblock %}
 
 {% block body %}
-<main id="main-content" class="max-w-[1280px] mx-auto px-4 py-6 space-y-6">
-  <header class="flex items-center justify-between">
-    {{ brand_lockup() }}
-    <a href="/" class="btn--link">Switch user</a>
-  </header>
-  <p class="text-body text-ink">Clinician view loading in Phase 6.</p>
-  <footer class="pt-4 border-t-2 border-mist text-center text-caption text-slate">
-    Simulated data. Not a medical device.
-  </footer>
-</main>
+<div
+  x-data="clinicianApp()"
+  x-init="init()"
+  class="min-h-screen flex flex-col"
+>
+  <div class="max-w-[1280px] w-full mx-auto px-4 lg:px-6 pt-4 pb-10 flex-1 flex flex-col">
+    <!-- Top Header -->
+    <header class="flex flex-wrap items-center justify-between gap-3 pb-4 mb-6 border-b-2 border-mist">
+      <div class="flex items-center gap-3">
+        <a href="/" class="inline-flex items-center rounded-md" aria-label="RehabTrack home">
+          {{ brand_lockup() }}
+        </a>
+        <span class="text-small text-slate">·</span>
+        <span class="text-small font-semibold text-ink">{{ user.display_name }} · Clinician</span>
+      </div>
+
+      <div class="flex items-center gap-3">
+        {% if demo_mode %}
+        <span class="inline-flex items-center gap-1.5 px-3 py-1 rounded-full bg-white border-2 border-mist text-caption text-slate">
+          <svg class="w-3.5 h-3.5" aria-hidden="true"><use href="#i-clock"/></svg>
+          <span x-text="clockLabel()"></span>
+          <span>· Simulated</span>
+        </span>
+        {% endif %}
+        <a href="/{% if not demo_mode %}?demo=0{% endif %}" class="btn--link">Switch user</a>
+      </div>
+    </header>
+
+    <!-- 12-column grid at 1024px+, single column below -->
+    <main id="main-content" class="grid grid-cols-1 lg:grid-cols-12 gap-4 lg:gap-6 flex-1">
+      <!-- LEFT COLUMN (3 cols): Patient List -->
+      <aside class="lg:col-span-3" aria-label="Assigned patients">
+        <h2 class="font-display font-semibold text-h2 text-ink mb-3">Patients</h2>
+
+        <template x-if="patientsList.length === 0">
+          <p class="bg-white rounded-card p-4 text-small text-slate">No assigned patients.</p>
+        </template>
+
+        <div class="flex lg:flex-col gap-3 overflow-x-auto pb-2 lg:pb-0">
+          <template x-for="p in patientsList" :key="p.id">
+            <button
+              type="button"
+              @click="selectPatient(p.id)"
+              :aria-current="selected && selected.patient.id === p.id ? 'true' : null"
+              class="min-w-[210px] lg:min-w-0 w-full text-left bg-white rounded-card p-3.5 transition-transform active:scale-[0.98]"
+              :class="selected && selected.patient.id === p.id ? 'border-2 border-ink' : 'border-2 border-transparent'"
+            >
+              <div class="flex items-center justify-between gap-2">
+                <div class="flex items-center gap-2.5">
+                  <span class="w-9 h-9 rounded-full bg-leaf-soft text-ink font-display font-semibold text-body flex items-center justify-center flex-none" aria-hidden="true" x-text="p.name[0]"></span>
+                  <div>
+                    <p class="text-body font-semibold text-ink leading-tight flex items-center gap-1.5">
+                      <span x-text="p.name"></span>
+                      <span
+                        x-show="p.top_priority === 'high'"
+                        class="w-3 h-3 rounded-full bg-coral-ink inline-block flex-none"
+                        aria-hidden="true"
+                      ></span>
+                    </p>
+                    <p class="text-caption text-slate mt-0.5">
+                      <span x-text="p.open_review_count"></span> open<span x-show="p.top_priority">, <span x-text="p.top_priority"></span> priority</span>
+                    </p>
+                  </div>
+                </div>
+              </div>
+
+              <!-- Five day dots -->
+              <div class="flex items-center gap-2 mt-3" aria-hidden="true">
+                <template x-for="dot in p.day_dots" :key="dot.day">
+                  <div class="flex flex-col items-center gap-0.5">
+                    <div class="relative w-7 h-7 rounded-full flex items-center justify-center" :class="dayDotClass(dot.completion)">
+                      <svg x-show="dayDotIcon(dot.completion)" class="w-3.5 h-3.5" aria-hidden="true"><use :href="`#i-${dayDotIcon(dot.completion)}`"/></svg>
+                      <span x-show="dot.concern === 'discomfort'" class="absolute -top-0.5 -right-0.5 w-2.5 h-2.5 rounded-full bg-coral-ink"></span>
+                    </div>
+                    <span class="text-[10px] leading-tight text-slate" x-text="dot.day"></span>
+                  </div>
+                </template>
+              </div>
+            </button>
+          </template>
+        </div>
+      </aside>
+
+      <!-- RIGHT COLUMN (9 cols): Selected Patient -->
+      <section class="lg:col-span-9 space-y-6 min-w-0" aria-label="Patient review details">
+        <!-- Loading & error -->
+        <div x-show="loading" aria-busy="true" class="space-y-4">
+          <p class="text-small text-slate">Loading patient record…</p>
+          <div class="h-24 bg-mist rounded-card"></div>
+          <div class="h-40 bg-mist rounded-card"></div>
+        </div>
+
+        <div x-show="!loading && loadError" x-cloak class="bg-coral-soft border-2 border-coral-ink rounded-card p-4 flex items-center justify-between gap-3" role="alert">
+          <p class="text-body text-ink">We couldn't load the patient record. Try again.</p>
+          <button type="button" @click="reloadAll()" class="btn btn--secondary">Try again</button>
+        </div>
+
+        <template x-if="!loading && !loadError && selected">
+          <div class="space-y-6">
+            <!-- Selected Patient Header -->
+            <div class="flex flex-wrap items-start justify-between gap-3">
+              <div>
+                <h1 class="text-h1 font-display font-semibold text-ink" x-text="selected.patient.name"></h1>
+                <p class="text-small text-slate mt-0.5">
+                  Appointment <span x-text="formatDateNice(selected.patient.appointment_date)"></span> · in <span x-text="selected.patient.days_until_appointment"></span> days
+                </p>
+              </div>
+              <div class="flex items-center gap-2">
+                <button type="button" @click="auditOpen = true" class="btn btn--secondary min-h-[48px]">
+                  <svg class="w-4 h-4" aria-hidden="true"><use href="#i-eye"/></svg>
+                  <span>Audit</span>
+                </button>
+              </div>
+            </div>
+
+            <!-- Agent Summary Card -->
+            <section class="agent-card space-y-2" aria-label="Agent summary">
+              <div class="flex items-center gap-2">
+                <svg width="22" height="22" viewBox="0 0 200 200" aria-hidden="true">
+                  <path d="M24 118H64C76 118 80 60 98 60C118 60 112 150 132 150C146 150 148 100 160 98" fill="none" stroke="#0E6B54" stroke-width="18" stroke-linecap="round" stroke-linejoin="round"/>
+                  <circle cx="164" cy="96" r="22" fill="#FFC247"/>
+                </svg>
+                <h2 class="font-display font-semibold text-h2 text-ink">Agent summary</h2>
+              </div>
+              <p class="text-body text-ink" x-text="selected.agent_summary"></p>
+              <p class="text-caption text-slate">Wording by the agent. Status and counts come from the record.</p>
+            </section>
+
+            <!-- Needs Review Queue (TOP) -->
+            <section aria-label="Needs review queue" class="space-y-3">
+              <div class="flex items-center justify-between">
+                <h2 class="font-display font-semibold text-h2 text-ink">
+                  Needs review (<span x-text="selected.open_flags.length"></span>)
+                </h2>
+                <span class="sr-only" aria-live="polite" x-text="reviewLiveAnnouncement"></span>
+              </div>
+
+              <template x-if="selected.open_flags.length === 0">
+                <div class="bg-white rounded-card p-5 text-small text-slate">
+                  Nothing waiting for review.
+                </div>
+              </template>
+
+              <template x-for="flag in selected.open_flags" :key="flag.id">
+                <article
+                  class="rounded-card p-5 space-y-4"
+                  :class="flagCardClass(flag.priority)"
+                >
+                  <div class="flex flex-wrap items-center justify-between gap-2">
+                    <div class="flex flex-wrap items-center gap-2">
+                      <span class="chip bg-white/80">
+                        <svg aria-hidden="true"><use :href="`#i-${flag.priority === 'high' ? 'triangle-alert' : 'flag'}`"/></svg>
+                        <span x-text="priorityLabel(flag.priority)"></span>
+                      </span>
+                      <span class="chip" :class="flag.type === 'discomfort' ? 'chip--discomfort' : 'bg-white'">
+                        <svg aria-hidden="true"><use :href="`#i-${flag.type === 'discomfort' ? 'circle-alert' : 'flag'}`"/></svg>
+                        <span x-text="flag.type_label"></span>
+                      </span>
+                      <template x-if="flag.is_red_flag">
+                        <span class="chip chip--review-open">
+                          <svg aria-hidden="true"><use href="#i-triangle-alert"/></svg>
+                          <span>Safety phrase</span>
+                        </span>
+                      </template>
+                    </div>
+                    <span class="text-caption text-slate">
+                      <span x-text="sessionDayLabel(flag.planned_session_id)"></span> · opened <span x-text="flag.created_label"></span>
+                    </span>
+                  </div>
+
+                  <!-- Patient's original words in quote block -->
+                  <template x-if="flag.quote_text">
+                    <div class="space-y-1.5">
+                      <p class="text-small font-semibold text-ink">Patient's original words</p>
+                      <div class="quote-patient" x-text="flag.quote_text"></div>
+                      <p class="text-caption text-slate" x-text="flag.quote_meta"></p>
+                    </div>
+                  </template>
+
+                  <p class="text-small text-ink">
+                    <span class="font-semibold">Reason:</span> <span x-text="flag.reason"></span>
+                  </p>
+
+                  <!-- Evidence chips -->
+                  <div class="flex flex-wrap items-center gap-2">
+                    <span class="text-caption font-semibold text-slate">Evidence:</span>
+                    <template x-for="ev in flag.evidence_ids" :key="ev">
+                      <span class="px-2.5 py-1 rounded-sm bg-white text-caption font-medium text-ink" x-text="ev"></span>
+                    </template>
+                  </div>
+
+                  <!-- Clinician notes attached -->
+                  <template x-if="flag.notes && flag.notes.length > 0">
+                    <div class="bg-white/80 rounded-md p-3 space-y-1.5">
+                      <p class="text-caption font-semibold text-slate">Clinician notes</p>
+                      <template x-for="n in flag.notes" :key="n.id">
+                        <p class="text-small text-ink" x-text="n.note"></p>
+                      </template>
+                    </div>
+                  </template>
+
+                  <!-- Clinician actions (no plan edit controls) -->
+                  <div class="flex flex-wrap gap-2">
+                    <button type="button" @click="openReviewModal(flag)" class="btn btn--primary min-h-[48px]">
+                      Mark reviewed
+                    </button>
+                    <button type="button" @click="openNoteModal(flag)" class="btn btn--secondary min-h-[48px]">
+                      Add note
+                    </button>
+                    <button type="button" @click="openClarifyModal(flag)" class="btn btn--secondary min-h-[48px]">
+                      Request clarification
+                    </button>
+                  </div>
+
+                  <!-- Agent Decision Report Disclosure + Node-Path Stepper -->
+                  <template x-if="flag.decision_report">
+                    <div class="pt-1">
+                      <button
+                        type="button"
+                        @click="toggleDecisionReport(flag.id)"
+                        :aria-expanded="!!openReports[flag.id]"
+                        class="btn--link text-ink"
+                      >
+                        <svg class="w-4 h-4 transition-transform" :class="openReports[flag.id] ? 'rotate-180' : ''" aria-hidden="true"><use href="#i-chevron-down"/></svg>
+                        <span>Agent Decision Report</span>
+                      </button>
+
+                      <div x-show="openReports[flag.id]" x-cloak class="mt-3 agent-card space-y-4 anim-fade">
+                        <dl class="grid grid-cols-1 sm:grid-cols-[150px_1fr] gap-y-2.5 gap-x-4 text-small">
+                          <dt class="font-semibold text-slate">Observation</dt>
+                          <dd class="text-ink m-0" x-text="flag.decision_report.observation"></dd>
+
+                          <dt class="font-semibold text-slate">Evidence</dt>
+                          <dd class="text-ink m-0" x-text="flag.decision_report.evidence"></dd>
+
+                          <dt class="font-semibold text-slate">Decision</dt>
+                          <dd class="text-ink m-0" x-text="flag.decision_report.decision"></dd>
+
+                          <dt class="font-semibold text-slate">Action</dt>
+                          <dd class="text-ink m-0" x-text="flag.decision_report.action"></dd>
+
+                          <dt class="font-semibold text-slate">Treatment change</dt>
+                          <dd class="m-0">
+                            <span class="chip chip--upcoming">
+                              <svg aria-hidden="true"><use href="#i-lock"/></svg>
+                              <span x-text="flag.decision_report.treatment_change"></span>
+                            </span>
+                          </dd>
+
+                          <dt class="font-semibold text-slate">Review status</dt>
+                          <dd class="m-0">
+                            <span class="chip" :class="flag.status === 'reviewed' ? 'chip--reviewed' : 'chip--review-open'">
+                              <svg aria-hidden="true"><use :href="`#i-${flag.status === 'reviewed' ? 'check' : 'eye'}`"/></svg>
+                              <span x-text="flag.decision_report.review_status"></span>
+                            </span>
+                          </dd>
+                        </dl>
+
+                        <!-- Node-path stepper -->
+                        <div class="pt-3 border-t-2 border-mist">
+                          <p class="text-caption font-semibold text-slate mb-3">How the agent decided</p>
+                          <ol class="flex flex-col lg:flex-row lg:items-start gap-2 lg:gap-1 list-none p-0 m-0">
+                            <template x-for="(step, idx) in flag.decision_report.steps" :key="step.id">
+                              <li class="flex lg:flex-col items-center lg:items-center gap-2 lg:gap-1 flex-1 min-w-0">
+                                <div class="flex items-center w-auto lg:w-full justify-center">
+                                  <span
+                                    class="w-6 h-6 rounded-full flex items-center justify-center flex-none"
+                                    :class="step.visited ? 'bg-ink text-oat' : 'bg-white border-2 border-mist text-slate'"
+                                  >
+                                    <svg x-show="step.visited" class="w-3.5 h-3.5" aria-hidden="true"><use href="#i-check"/></svg>
+                                    <svg x-show="!step.visited" class="w-3.5 h-3.5" aria-hidden="true"><use href="#i-minus"/></svg>
+                                  </span>
+                                </div>
+                                <div class="lg:text-center">
+                                  <span class="block text-caption" :class="step.visited ? 'font-semibold text-ink' : 'text-slate'" x-text="step.label"></span>
+                                  <span x-show="!step.visited" class="block text-[11px] text-slate">skipped</span>
+                                </div>
+                              </li>
+                            </template>
+                          </ol>
+                        </div>
+                      </div>
+                    </div>
+                  </template>
+
+                  <p class="text-caption text-slate pt-2 border-t border-ink/10">
+                    Treatment changes are made by clinicians in the clinic system.
+                  </p>
+                </article>
+              </template>
+
+              <!-- Collapsed Reviewed group -->
+              <template x-if="selected.reviewed_flags.length > 0">
+                <div class="pt-1">
+                  <button
+                    type="button"
+                    @click="showReviewed = !showReviewed"
+                    :aria-expanded="showReviewed"
+                    class="btn--link text-slate"
+                  >
+                    <svg class="w-4 h-4 transition-transform" :class="showReviewed ? 'rotate-180' : ''" aria-hidden="true"><use href="#i-chevron-down"/></svg>
+                    <span>Reviewed (<span x-text="selected.reviewed_flags.length"></span>)</span>
+                  </button>
+
+                  <div x-show="showReviewed" x-cloak class="space-y-3 mt-2 anim-fade">
+                    <template x-for="flag in selected.reviewed_flags" :key="flag.id">
+                      <article class="bg-white rounded-card p-4 space-y-2 border-2 border-mist">
+                        <div class="flex flex-wrap items-center justify-between gap-2">
+                          <div class="flex items-center gap-2">
+                            <span class="chip chip--reviewed">
+                              <svg aria-hidden="true"><use href="#i-check"/></svg>
+                              <span>Reviewed</span>
+                            </span>
+                            <span class="text-small font-semibold text-ink" x-text="flag.type_label"></span>
+                          </div>
+                          <span class="text-caption text-slate" x-text="sessionDayLabel(flag.planned_session_id)"></span>
+                        </div>
+                        <template x-if="flag.quote_text">
+                          <div class="quote-patient bg-oat" x-text="flag.quote_text"></div>
+                        </template>
+                        <p class="text-small text-slate" x-text="flag.reason"></p>
+                        <template x-if="flag.notes && flag.notes.length > 0">
+                          <div class="bg-oat rounded-md p-2.5 space-y-1">
+                            <template x-for="n in flag.notes" :key="n.id">
+                              <p class="text-caption text-ink" x-text="`Note: ${n.note}`"></p>
+                            </template>
+                          </div>
+                        </template>
+                      </article>
+                    </template>
+                  </div>
+                </div>
+              </template>
+            </section>
+
+            <!-- 7 KPI Tiles -->
+            <section aria-label="Summary metrics" class="space-y-2">
+              <div class="grid grid-cols-[repeat(auto-fill,minmax(132px,1fr))] gap-3">
+                <template x-for="tile in kpiTiles()" :key="tile.key">
+                  <button
+                    type="button"
+                    @click="toggleFilter(tile.key)"
+                    :aria-pressed="activeFilter === tile.key"
+                    class="relative min-h-[88px] rounded-card p-4 text-left flex flex-col justify-between transition-transform active:scale-[0.98]"
+                    :class="[tile.bgClass, activeFilter === tile.key ? 'ring-2 ring-ink' : '', tile.key === 'needs_review' ? 'on-ink' : '', tile.key === 'needs_review' && pulseNeedsReview ? 'count--new' : '']"
+                  >
+                    <span x-show="tile.key === 'needs_review'" class="halo" aria-hidden="true"></span>
+                    <svg class="w-4 h-4" :class="tile.iconClass" aria-hidden="true"><use :href="`#i-${tile.icon}`"/></svg>
+                    <div>
+                      <span class="block font-display font-semibold text-h1 tabular-nums" :class="tile.textClass" x-text="tile.value"></span>
+                      <span class="block text-small" :class="tile.subClass" x-text="tile.label"></span>
+                    </div>
+                  </button>
+                </template>
+              </div>
+
+              <div x-show="activeFilter" x-cloak class="flex items-center gap-2 text-small text-ink">
+                <span>Showing: <strong x-text="activeFilterLabel()"></strong>.</span>
+                <button type="button" @click="activeFilter = null" class="btn--link min-h-[36px]">Clear filter</button>
+              </div>
+            </section>
+
+            <!-- Weekly Timeline -->
+            <section aria-label="Weekly timeline" class="bg-white rounded-card p-5 space-y-4">
+              <div class="flex items-center justify-between">
+                <h2 class="font-display font-semibold text-h2 text-ink">Weekly timeline</h2>
+                <span class="text-caption text-slate">Mon 21 – Fri 25 Dec</span>
+              </div>
+
+              <template x-if="selected.sessions.length === 0">
+                <p class="text-small text-slate">No plan for this week.</p>
+              </template>
+
+              <ol class="grid grid-cols-1 lg:grid-cols-5 gap-3 list-none p-0 m-0">
+                <template x-for="sess in selected.sessions" :key="sess.planned_session_id">
+                  <li
+                    class="rounded-md p-3 bg-oat/60 flex flex-col gap-2 transition-opacity"
+                    :class="matchesTimelineFilter(sess) ? 'opacity-100' : 'opacity-40'"
+                  >
+                    <div class="flex items-center gap-2">
+                      <div class="relative w-8 h-8 rounded-full flex items-center justify-center flex-none" :class="dayDotClass(sess.completion)">
+                        <svg x-show="dayDotIcon(sess.completion)" class="w-4 h-4" aria-hidden="true"><use :href="`#i-${dayDotIcon(sess.completion)}`"/></svg>
+                        <span x-show="sess.concern === 'discomfort'" class="absolute -top-0.5 -right-0.5 w-2.5 h-2.5 rounded-full bg-coral-ink"></span>
+                      </div>
+                      <div class="min-w-0">
+                        <p class="text-small font-semibold text-ink leading-tight" x-text="formatDayHeader(sess.scheduled_date)"></p>
+                        <p class="text-caption text-slate truncate" x-text="shortExercise(sess.exercise_name)"></p>
+                      </div>
+                    </div>
+
+                    <div class="flex flex-wrap gap-1.5">
+                      <span class="chip text-caption" :class="completionChipClass(sess.completion)">
+                        <svg aria-hidden="true"><use :href="`#i-${completionIcon(sess.completion)}`"/></svg>
+                        <span x-text="completionChipLabel(sess)"></span>
+                      </span>
+                      <template x-if="sess.concern === 'discomfort'">
+                        <span class="chip chip--discomfort text-caption">
+                          <svg aria-hidden="true"><use href="#i-circle-alert"/></svg>
+                          <span>Discomfort</span>
+                        </span>
+                      </template>
+                      <template x-if="sess.review === 'open'">
+                        <span class="chip chip--review-open text-caption">
+                          <svg aria-hidden="true"><use href="#i-eye"/></svg>
+                          <span>Needs review</span>
+                        </span>
+                      </template>
+                      <template x-if="sess.review === 'reviewed'">
+                        <span class="chip chip--reviewed text-caption">
+                          <svg aria-hidden="true"><use href="#i-check"/></svg>
+                          <span>Reviewed</span>
+                        </span>
+                      </template>
+                      <template x-if="sess.timeliness === 'late'">
+                        <span class="chip chip--late text-caption">
+                          <svg aria-hidden="true"><use href="#i-clock"/></svg>
+                          <span>Late</span>
+                        </span>
+                      </template>
+                      <template x-if="sess.equipment_deviation && sess.equipment_used">
+                        <span class="chip chip--equipment text-caption">
+                          <svg aria-hidden="true"><use href="#i-arrow-left-right"/></svg>
+                          <span x-text="`Used ${sess.equipment_used}`"></span>
+                        </span>
+                      </template>
+                    </div>
+
+                    <p x-show="sess.timing_line" class="text-caption text-slate" x-text="sess.timing_line"></p>
+                    <p x-show="!matchesTimelineFilter(sess)" class="text-caption font-semibold text-ink">Not in filter</p>
+                  </li>
+                </template>
+              </ol>
+            </section>
+
+            <!-- Upload History & Without vs With RehabTrack -->
+            <div class="grid grid-cols-1 lg:grid-cols-12 gap-4 lg:gap-6">
+              <!-- Upload history (7 cols) -->
+              <section aria-label="Upload history" class="lg:col-span-7 bg-white rounded-card p-5 space-y-3">
+                <div class="flex items-center justify-between gap-2">
+                  <h2 class="font-display font-semibold text-h2 text-ink">Upload history</h2>
+                  <span x-show="activeFilter === 'duplicates'" class="text-caption font-semibold text-evergreen">Filtered: duplicates only</span>
+                </div>
+
+                <template x-if="filteredUploads().length === 0">
+                  <p class="text-small text-slate">No uploads yet.</p>
+                </template>
+
+                <!-- Desktop table (md+) -->
+                <div x-show="filteredUploads().length > 0" class="hidden md:block">
+                  <table class="w-full text-left border-collapse">
+                    <caption class="sr-only">Activity upload history</caption>
+                    <thead>
+                      <tr class="border-b-2 border-mist text-caption font-semibold text-slate">
+                        <th scope="col" class="py-2 pr-3">Event</th>
+                        <th scope="col" class="py-2 pr-3">Received</th>
+                        <th scope="col" class="py-2 pr-3">Outcome</th>
+                        <th scope="col" class="py-2">Note</th>
+                      </tr>
+                    </thead>
+                    <tbody>
+                      <template x-for="u in filteredUploads()" :key="u.id">
+                        <tr class="border-b border-mist text-small">
+                          <td class="py-2.5 pr-3 font-semibold text-ink" x-text="u.event_id"></td>
+                          <td class="py-2.5 pr-3 text-slate" x-text="u.received_label"></td>
+                          <td class="py-2.5 pr-3">
+                            <span class="chip text-caption" :class="`chip--${u.outcome}`">
+                              <svg aria-hidden="true"><use :href="`#i-${uploadOutcomeIcon(u.outcome)}`"/></svg>
+                              <span x-text="uploadOutcomeLabel(u.outcome)"></span>
+                            </span>
+                          </td>
+                          <td class="py-2.5 text-slate" x-text="u.note"></td>
+                        </tr>
+                      </template>
+                    </tbody>
+                  </table>
+                </div>
+
+                <!-- Mobile stacked cards (<768px) -->
+                <div x-show="filteredUploads().length > 0" class="md:hidden space-y-2">
+                  <template x-for="u in filteredUploads()" :key="'m-' + u.id">
+                    <div class="bg-oat/60 rounded-md p-3 space-y-1.5 text-small">
+                      <div class="flex items-center justify-between gap-2">
+                        <span class="font-semibold text-ink" x-text="u.event_id"></span>
+                        <span class="text-caption text-slate" x-text="u.received_label"></span>
+                      </div>
+                      <div>
+                        <span class="chip text-caption" :class="`chip--${u.outcome}`">
+                          <svg aria-hidden="true"><use :href="`#i-${uploadOutcomeIcon(u.outcome)}`"/></svg>
+                          <span x-text="uploadOutcomeLabel(u.outcome)"></span>
+                        </span>
+                      </div>
+                      <p class="text-caption text-slate" x-text="u.note"></p>
+                    </div>
+                  </template>
+                </div>
+              </section>
+
+              <!-- Without vs With RehabTrack (5 cols) -->
+              <section aria-label="Without vs With RehabTrack" class="lg:col-span-5 bg-white rounded-card p-5 space-y-4">
+                <h2 class="font-display font-semibold text-h2 text-ink">Without vs With RehabTrack</h2>
+
+                <div class="grid grid-cols-2 gap-3 text-center">
+                  <div class="bg-mist rounded-md p-3">
+                    <p class="text-caption font-semibold text-slate">A naive tracker</p>
+                  </div>
+                  <div class="bg-oat rounded-md p-3">
+                    <p class="text-caption font-semibold text-ink">RehabTrack</p>
+                  </div>
+                </div>
+
+                <div class="space-y-3">
+                  <template x-for="row in comparisonRows()" :key="row.label">
+                    <div class="space-y-1">
+                      <p class="text-small font-semibold text-ink" x-text="row.label"></p>
+                      <div class="grid grid-cols-2 gap-3">
+                        <div class="bg-mist rounded-md py-2 px-3 text-center">
+                          <span class="font-display font-semibold text-h1 text-slate tabular-nums" x-text="row.naive"></span>
+                        </div>
+                        <div class="bg-oat rounded-md py-2 px-3 text-center">
+                          <span class="font-display font-semibold text-h1 text-ink tabular-nums" x-text="row.rehab"></span>
+                        </div>
+                      </div>
+                      <p class="text-caption text-slate" x-text="row.reason"></p>
+                    </div>
+                  </template>
+                </div>
+
+                <p class="text-caption text-slate pt-2 border-t border-mist">
+                  A naive tracker counts every upload as completed. It treats every empty day as missed and sends a reminder.
+                </p>
+              </section>
+            </div>
+
+            <!-- Escalation Rules (read-only) -->
+            <section aria-label="Escalation rules" class="bg-white rounded-card p-5 space-y-3">
+              <div class="flex flex-wrap items-center justify-between gap-2">
+                <div class="flex items-center gap-2">
+                  <h2 class="font-display font-semibold text-h2 text-ink">Escalation rules</h2>
+                  <span class="chip chip--upcoming">
+                    <svg aria-hidden="true"><use href="#i-lock"/></svg>
+                    <span>Read-only</span>
+                  </span>
+                </div>
+              </div>
+
+              <div class="overflow-x-auto">
+                <table class="w-full text-left border-collapse">
+                  <caption class="sr-only">Clinic escalation rules</caption>
+                  <thead>
+                    <tr class="border-b-2 border-mist text-caption font-semibold text-slate">
+                      <th scope="col" class="py-2 pr-3">Rule</th>
+                      <th scope="col" class="py-2 pr-3">Priority</th>
+                      <th scope="col" class="py-2 pr-3">Timing</th>
+                      <th scope="col" class="py-2">Rule summary</th>
+                    </tr>
+                  </thead>
+                  <tbody>
+                    <template x-for="[key, r] in Object.entries(selected.clinic_rules)" :key="key">
+                      <tr class="border-b border-mist text-small">
+                        <td class="py-2.5 pr-3 font-semibold text-ink" x-text="r.label"></td>
+                        <td class="py-2.5 pr-3 text-ink capitalize" x-text="r.priority"></td>
+                        <td class="py-2.5 pr-3 text-slate" x-text="ruleTiming(r)"></td>
+                        <td class="py-2.5 text-slate" x-text="r.description"></td>
+                      </tr>
+                    </template>
+                  </tbody>
+                </table>
+              </div>
+            </section>
+          </div>
+        </template>
+      </section>
+    </main>
+
+    <footer class="mt-8 pt-4 border-t-2 border-mist text-center text-caption text-slate">
+      Simulated data. Not a medical device.
+    </footer>
+  </div>
+
+  <!-- Toast -->
+  <div
+    x-show="toast"
+    x-cloak
+    role="status"
+    aria-live="polite"
+    class="fixed bottom-4 left-4 z-40 max-w-[380px] bg-ink text-oat rounded-lg px-4 py-3 flex items-center justify-between gap-3 anim-fade on-ink"
+  >
+    <span class="text-small font-medium" x-text="toast"></span>
+    <button type="button" @click="toast = ''" aria-label="Dismiss notification" class="w-10 h-10 flex items-center justify-center rounded-full text-oat">
+      <svg class="w-4 h-4" aria-hidden="true"><use href="#i-x"/></svg>
+    </button>
+  </div>
+
+  <!-- Mark Reviewed Modal -->
+  <div
+    x-show="reviewModalFlag"
+    x-cloak
+    @keydown.escape.window="reviewModalFlag = null"
+    class="fixed inset-0 z-50 flex items-center justify-center p-4 bg-ink/60 anim-fade"
+    role="dialog"
+    aria-modal="true"
+    aria-labelledby="review-dlg-title"
+  >
+    <div class="w-full max-w-[440px] bg-oat rounded-xl p-6 space-y-4">
+      <h2 id="review-dlg-title" class="font-display font-semibold text-h2 text-ink">Mark this reviewed?</h2>
+      <div>
+        <label for="review-note" class="block text-small font-semibold text-ink mb-1.5">Optional clinician note</label>
+        <textarea id="review-note" rows="3" x-model="reviewNote" placeholder="Optional note for the record…" class="field-textarea"></textarea>
+      </div>
+      <div class="flex gap-3">
+        <button type="button" @click="reviewModalFlag = null" class="btn btn--secondary flex-1">Not yet</button>
+        <button type="button" @click="submitReview()" :disabled="busyAction" class="btn btn--primary flex-1">Mark reviewed</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Add Note Modal -->
+  <div
+    x-show="noteModalFlag"
+    x-cloak
+    @keydown.escape.window="noteModalFlag = null"
+    class="fixed inset-0 z-50 flex items-center justify-center p-4 bg-ink/60 anim-fade"
+    role="dialog"
+    aria-modal="true"
+    aria-labelledby="note-dlg-title"
+  >
+    <div class="w-full max-w-[440px] bg-oat rounded-xl p-6 space-y-4">
+      <h2 id="note-dlg-title" class="font-display font-semibold text-h2 text-ink">Add clinician note</h2>
+      <div>
+        <label for="flag-note-input" class="block text-small font-semibold text-ink mb-1.5">Note</label>
+        <textarea id="flag-note-input" rows="3" x-model="noteText" placeholder="Record your observation…" class="field-textarea"></textarea>
+      </div>
+      <div class="flex gap-3">
+        <button type="button" @click="noteModalFlag = null" class="btn btn--secondary flex-1">Cancel</button>
+        <button type="button" @click="submitNote()" :disabled="!noteText.trim() || busyAction" class="btn btn--primary flex-1">Add note</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Request Clarification Modal -->
+  <div
+    x-show="clarifyModalFlag"
+    x-cloak
+    @keydown.escape.window="clarifyModalFlag = null"
+    class="fixed inset-0 z-50 flex items-center justify-center p-4 bg-ink/60 anim-fade"
+    role="dialog"
+    aria-modal="true"
+    aria-labelledby="clarify-dlg-title"
+  >
+    <div class="w-full max-w-[440px] bg-oat rounded-xl p-6 space-y-4">
+      <h2 id="clarify-dlg-title" class="font-display font-semibold text-h2 text-ink">Request clarification</h2>
+      <div>
+        <label for="clarify-q-input" class="block text-small font-semibold text-ink mb-1.5">Message to patient</label>
+        <textarea id="clarify-q-input" rows="3" x-model="clarifyQuestion" class="field-textarea"></textarea>
+      </div>
+      <div class="flex gap-3">
+        <button type="button" @click="clarifyModalFlag = null" class="btn btn--secondary flex-1">Cancel</button>
+        <button type="button" @click="submitClarification()" :disabled="!clarifyQuestion.trim() || busyAction" class="btn btn--primary flex-1">Request clarification</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Audit Drawer -->
+  <div
+    x-show="auditOpen"
+    x-cloak
+    @keydown.escape.window="auditOpen = false"
+    class="fixed inset-0 z-50 flex justify-end items-end lg:items-stretch bg-ink/60 anim-fade"
+    role="dialog"
+    aria-modal="true"
+    aria-labelledby="audit-drawer-title"
+  >
+    <div class="w-full lg:w-[420px] max-h-[85vh] lg:max-h-full bg-oat rounded-t-xl lg:rounded-none p-5 overflow-y-auto space-y-4 anim-slide" @click.outside="auditOpen = false">
+      <div class="flex items-center justify-between">
+        <h2 id="audit-drawer-title" class="font-display font-semibold text-h2 text-ink">Audit log</h2>
+        <button type="button" @click="auditOpen = false" aria-label="Close audit log" class="w-12 h-12 rounded-full bg-white flex items-center justify-center text-ink">
+          <svg class="w-5 h-5" aria-hidden="true"><use href="#i-x"/></svg>
+        </button>
+      </div>
+
+      <template x-if="selected">
+        <div class="space-y-4">
+          <template x-for="grp in ['agent', 'patient', 'clinician', 'system']" :key="grp">
+            <div class="space-y-2">
+              <h3 class="text-small font-semibold text-ink capitalize" x-text="grp"></h3>
+              <template x-if="!selected.audit_log[grp] || selected.audit_log[grp].length === 0">
+                <p class="bg-white rounded-md p-3 text-caption text-slate">No actions recorded yet.</p>
+              </template>
+              <template x-for="row in (selected.audit_log[grp] || [])" :key="row.id">
+                <div class="bg-white rounded-md p-3 space-y-1">
+                  <div class="flex items-center justify-between text-caption text-slate">
+                    <span class="font-semibold text-ink" x-text="row.action"></span>
+                    <span x-text="row.ts_label"></span>
+                  </div>
+                  <p class="text-small text-ink" x-text="row.reason"></p>
+                </div>
+              </template>
+            </div>
+          </template>
+        </div>
+      </template>
+    </div>
+  </div>
+</div>
+
+<script id="initial-clinician-patients" type="application/json">{{ patients_summary | tojson }}</script>
+<script id="initial-selected-patient" type="application/json">{{ selected_patient | tojson }}</script>
+<script>
+  function clinicianApp() {
+    const initialList = JSON.parse(document.getElementById('initial-clinician-patients').textContent);
+    const initialSelected = JSON.parse(document.getElementById('initial-selected-patient').textContent);
+    return {
+      patientsList: initialList.patients || [],
+      selected: initialSelected,
+      loading: false,
+      loadError: false,
+      busyAction: false,
+      activeFilter: null,
+      openReports: {},
+      showReviewed: false,
+      auditOpen: false,
+      reviewModalFlag: null,
+      reviewNote: '',
+      noteModalFlag: null,
+      noteText: '',
+      clarifyModalFlag: null,
+      clarifyQuestion: '',
+      toast: '',
+      toastTimer: null,
+      pulseNeedsReview: false,
+      reviewLiveAnnouncement: '',
+      init() {},
+      showToast(msg) {
+        if (!msg) return;
+        this.toast = msg;
+        clearTimeout(this.toastTimer);
+        this.toastTimer = setTimeout(() => { this.toast = ''; }, 5000);
+      },
+      async selectPatient(patientId) {
+        this.loading = true;
+        this.loadError = false;
+        this.activeFilter = null;
+        try {
+          const res = await fetch(`/api/clinician/patients/${patientId}`);
+          if (!res.ok) throw new Error('Failed');
+          this.selected = await res.json();
+        } catch (e) {
+          this.loadError = true;
+        } finally {
+          this.loading = false;
+        }
+      },
+      async reloadAll() {
+        const prevReview = this.selected ? this.selected.summary.needs_review : 0;
+        const pid = this.selected ? this.selected.patient.id : (this.patientsList[0] ? this.patientsList[0].id : null);
+        try {
+          const listRes = await fetch('/api/clinician/patients');
+          if (listRes.ok) {
+            const listJson = await listRes.json();
+            this.patientsList = listJson.patients || [];
+          }
+          if (pid) {
+            const patRes = await fetch(`/api/clinician/patients/${pid}`);
+            if (patRes.ok) {
+              this.selected = await patRes.json();
+              const nextReview = this.selected.summary.needs_review;
+              if (nextReview > prevReview) {
+                this.pulseNeedsReview = false;
+                requestAnimationFrame(() => { this.pulseNeedsReview = true; });
+                this.reviewLiveAnnouncement = `Needs review updated to ${nextReview}.`;
+              }
+            }
+          }
+        } catch (e) {
+          this.loadError = true;
+        }
+      },
+      clockLabel() {
+        if (!this.selected) return '';
+        const d = new Date(this.selected.sim_now);
+        const days = ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'];
+        const months = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
+        return `${days[d.getDay()]} ${d.getDate()} ${months[d.getMonth()]} · ${this.selected.sim_now.slice(11, 16)}`;
+      },
+      formatDateNice(isoDate) {
+        const d = new Date(isoDate + 'T12:00:00+05:30');
+        const days = ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'];
+        const months = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
+        return `${days[d.getDay()]} ${d.getDate()} ${months[d.getMonth()]}`;
+      },
+      formatDayHeader(isoDate) {
+        return this.formatDateNice(isoDate);
+      },
+      sessionDayLabel(sessId) {
+        if (!this.selected || !sessId) return 'Session';
+        const s = (this.selected.sessions || []).find(x => x.planned_session_id === sessId);
+        return s ? this.formatDateNice(s.scheduled_date) : sessId;
+      },
+      shortExercise(name) {
+        return name ? name.split(':')[0] : '';
+      },
+      dayDotClass(comp) {
+        return {
+          completed: 'bg-leaf-soft text-leaf-ink',
+          partial: 'bg-sun-soft text-sun-ink',
+          unknown: 'bg-sky-soft text-sky-ink',
+          not_done: 'bg-dusk-soft text-dusk-ink',
+          due_today: 'bg-white border-2 border-ink text-ink',
+          upcoming: 'bg-oat border-2 border-mist text-slate'
+        }[comp] || 'bg-oat border-2 border-mist';
+      },
+      dayDotIcon(comp) {
+        return {
+          completed: 'check',
+          partial: 'contrast',
+          unknown: 'circle-help',
+          not_done: 'minus',
+          due_today: 'circle-dot',
+          upcoming: null
+        }[comp];
+      },
+      flagCardClass(priority) {
+        if (priority === 'high') return 'bg-coral-soft border-2 border-coral-ink';
+        if (priority === 'medium') return 'bg-sun-soft';
+        return 'bg-mist';
+      },
+      priorityLabel(priority) {
+        return `${priority.charAt(0).toUpperCase() + priority.slice(1)} priority`;
+      },
+      toggleDecisionReport(id) {
+        this.openReports[id] = !this.openReports[id];
+      },
+      openReviewModal(flag) {
+        this.reviewModalFlag = flag;
+        this.reviewNote = '';
+      },
+      async submitReview() {
+        if (!this.reviewModalFlag) return;
+        this.busyAction = true;
+        try {
+          const res = await fetch(`/api/flags/${this.reviewModalFlag.id}/review`, {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({ note: this.reviewNote || null })
+          });
+          const d = await res.json();
+          if (res.ok) {
+            this.reviewModalFlag = null;
+            await this.reloadAll();
+            this.showToast(d.toast || 'Marked reviewed.');
+          }
+        } finally {
+          this.busyAction = false;
+        }
+      },
+      openNoteModal(flag) {
+        this.noteModalFlag = flag;
+        this.noteText = '';
+      },
+      async submitNote() {
+        if (!this.noteModalFlag || !this.noteText.trim()) return;
+        this.busyAction = true;
+        try {
+          const res = await fetch(`/api/flags/${this.noteModalFlag.id}/notes`, {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({ note: this.noteText.trim() })
+          });
+          const d = await res.json();
+          if (res.ok) {
+            this.noteModalFlag = null;
+            await this.reloadAll();
+            this.showToast(d.toast || 'Note added.');
+          }
+        } finally {
+          this.busyAction = false;
+        }
+      },
+      openClarifyModal(flag) {
+        this.clarifyModalFlag = flag;
+        this.clarifyQuestion = 'Could you share a little more detail about how that session felt?';
+      },
+      async submitClarification() {
+        if (!this.clarifyModalFlag || !this.clarifyQuestion.trim()) return;
+        this.busyAction = true;
+        try {
+          const res = await fetch(`/api/clinician/patients/${this.selected.patient.id}/clarifications`, {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({
+              planned_session_id: this.clarifyModalFlag.planned_session_id,
+              question: this.clarifyQuestion.trim()
+            })
+          });
+          const d = await res.json();
+          if (res.ok) {
+            this.clarifyModalFlag = null;
+            await this.reloadAll();
+            this.showToast(d.toast || 'Request sent.');
+          }
+        } finally {
+          this.busyAction = false;
+        }
+      },
+      kpiTiles() {
+        if (!this.selected) return [];
+        const s = this.selected.summary;
+        return [
+          { key: 'completed', label: 'Completed', value: s.completed, icon: 'circle-check', bgClass: 'bg-leaf-soft', iconClass: 'text-leaf-ink', textClass: 'text-ink', subClass: 'text-slate' },
+          { key: 'partial', label: 'Partial', value: s.partial, icon: 'contrast', bgClass: 'bg-sun-soft', iconClass: 'text-sun-ink', textClass: 'text-ink', subClass: 'text-slate' },
+          { key: 'not_done', label: 'Confirmed not done', value: s.not_done, icon: 'circle-minus', bgClass: 'bg-dusk-soft', iconClass: 'text-dusk-ink', textClass: 'text-ink', subClass: 'text-slate' },
+          { key: 'unknown', label: 'Awaiting clarification', value: s.unknown, icon: 'circle-help', bgClass: 'bg-sky-soft', iconClass: 'text-sky-ink', textClass: 'text-ink', subClass: 'text-slate' },
+          { key: 'duplicates', label: 'Duplicates ignored', value: s.duplicates_ignored, icon: 'copy', bgClass: 'bg-mist', iconClass: 'text-slate', textClass: 'text-ink', subClass: 'text-slate' },
+          { key: 'discomfort', label: 'Discomfort', value: s.discomfort, icon: 'circle-alert', bgClass: 'bg-coral-soft', iconClass: 'text-coral-ink', textClass: 'text-ink', subClass: 'text-slate' },
+          { key: 'needs_review', label: 'Needs review', value: s.needs_review, icon: 'eye', bgClass: 'bg-ink', iconClass: 'text-oat', textClass: 'text-oat', subClass: 'text-oat' }
+        ];
+      },
+      toggleFilter(key) {
+        this.activeFilter = this.activeFilter === key ? null : key;
+      },
+      activeFilterLabel() {
+        const t = this.kpiTiles().find(x => x.key === this.activeFilter);
+        return t ? t.label : '';
+      },
+      matchesTimelineFilter(sess) {
+        if (!this.activeFilter || this.activeFilter === 'duplicates') return true;
+        if (this.activeFilter === 'discomfort') return sess.concern === 'discomfort';
+        if (this.activeFilter === 'needs_review') return sess.review === 'open';
+        return sess.completion === this.activeFilter;
+      },
+      filteredUploads() {
+        if (!this.selected) return [];
+        const all = this.selected.upload_history || [];
+        if (this.activeFilter === 'duplicates') return all.filter(u => u.outcome === 'duplicate_exact');
+        return all;
+      },
+      completionChipClass(comp) {
+        return {
+          completed: 'chip--completed',
+          partial: 'chip--partial',
+          unknown: 'chip--awaiting',
+          not_done: 'chip--not-done',
+          due_today: 'chip--due-today',
+          upcoming: 'chip--upcoming'
+        }[comp] || 'chip--upcoming';
+      },
+      completionIcon(comp) {
+        return {
+          completed: 'circle-check',
+          partial: 'contrast',
+          unknown: 'circle-help',
+          not_done: 'circle-minus',
+          due_today: 'circle-dot',
+          upcoming: 'calendar'
+        }[comp] || 'calendar';
+      },
+      completionChipLabel(sess) {
+        if (sess.completion === 'completed') return 'Completed';
+        if (sess.completion === 'partial') return sess.completion_pct !== null ? `Partial ${sess.completion_pct}%` : 'Partial';
+        if (sess.completion === 'unknown') return 'Awaiting clarification';
+        if (sess.completion === 'not_done') return 'Confirmed not done';
+        if (sess.completion === 'due_today') return 'Due today';
+        return 'Upcoming';
+      },
+      uploadOutcomeIcon(outcome) {
+        return {
+          accepted: 'circle-check',
+          duplicate_exact: 'copy',
+          accepted_conflict: 'git-compare',
+          rejected_invalid: 'circle-x'
+        }[outcome] || 'info';
+      },
+      uploadOutcomeLabel(outcome) {
+        return {
+          accepted: 'Accepted',
+          duplicate_exact: 'Duplicate ignored',
+          accepted_conflict: 'Accepted, records disagree',
+          rejected_invalid: 'Rejected'
+        }[outcome] || outcome;
+      },
+      comparisonRows() {
+        if (!this.selected) return [];
+        const c = this.selected.comparison;
+        return [
+          { label: 'Completed sessions', naive: c.completed.naive, rehab: c.completed.rehab, reason: c.completed.reason },
+          { label: 'Reminders sent', naive: c.reminders.naive, rehab: c.reminders.rehab, reason: c.reminders.reason },
+          { label: 'Concerns surfaced', naive: c.concerns.naive, rehab: c.concerns.rehab, reason: c.concerns.reason }
+        ];
+      },
+      ruleTiming(r) {
+        if (r.immediate_escalation) return 'Immediate';
+        if (r.escalation_hours) return `After ${r.escalation_hours}h`;
+        if (r.consecutive_count) return `${r.consecutive_count} consecutive`;
+        return 'Info only';
+      }
+    };
+  }
+</script>
 {% endblock %}
