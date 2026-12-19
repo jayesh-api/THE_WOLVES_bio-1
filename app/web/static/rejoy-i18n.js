@@ -763,6 +763,13 @@
         const d = await res.json();
         if (res.ok) window.location.href = d.redirect;
       },
+      async logoutLockApp() {
+        try {
+          await fetch('/api/auth/logout', { method: 'POST' });
+        } finally {
+          window.location.href = '/';
+        }
+      },
       async simSetClock() {
         if (!this.clockDraft) return;
         const iso = this.clockDraft.length === 16 ? `${this.clockDraft}:00+05:30` : this.clockDraft;

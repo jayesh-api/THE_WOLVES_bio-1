@@ -685,6 +685,8 @@ def get_clinician_notifications(
 class AssistantAskRequest(BaseModel):
     question: str = Field(..., min_length=1, max_length=800)
     language: Literal["en", "hi", "mr"] = "en"
+    history: list[dict] = Field(default_factory=list)
+    mode: Literal["search", "voice"] = "search"
 
 
 def _build_assistant_context(db: Session, patient_id: str) -> dict:
@@ -814,12 +816,48 @@ def _fallback_assistant_reply(question: str, lang: str, ctx: dict) -> tuple[str,
     )
 
 
+def _format_history_lines(history: list[dict] | None) -> str:
+    if not history:
+        return ""
+    lines = []
+    for item in history[-6:]:
+        if not isinstance(item, dict):
+            continue
+        role = "User" if item.get("role") == "user" else "Rejoy AI"
+        text = str(item.get("text", "")).strip()
+        if text:
+            lines.append(f"{role}: {text[:400]}")
+    return "\n".join(lines)
+
+
+def _parse_assistant_json_or_text(raw: str, default_action: str) -> tuple[str, str]:
+    cleaned = _strip_json_fences(raw or "").strip()
+    if not cleaned:
+        return "", default_action
+    try:
+        parsed = json.loads(cleaned)
+        if isinstance(parsed, dict):
+            reply = str(parsed.get("reply", "")).strip()
+            action = str(parsed.get("suggested_action", "none")).strip()
+            if action not in ("none", "log", "medications", "shop", "notifications", "settings"):
+                action = default_action
+            return reply, action
+    except Exception:
+        pass
+    # If Gemini returned natural conversational text instead of strict JSON, preserve it instead of dropping to a canned fallback.
+    if not cleaned.startswith("{"):
+        return cleaned, "none"
+    return "", default_action
+
+
 def answer_app_assistant(
     db: Session,
     *,
     patient_id: str,
     question: str,
     language: Literal["en", "hi", "mr"] = "en",
+    history: list[dict] | None = None,
+    mode: Literal["search", "voice"] = "search",
     llm_client: LLMClient | None = None,
 ) -> dict:
     ctx = _build_assistant_context(db, patient_id)
@@ -827,7 +865,7 @@ def answer_app_assistant(
 
     client = llm_client
     if client is None and settings.gemini_api_key:
-        client = GeminiClient(timeout_s=30.0)
+        client = GeminiClient(timeout_s=30.0, temperature=0.75)
 
     if client is None:
         return {
@@ -838,22 +876,29 @@ def answer_app_assistant(
         }
 
     lang_names = {"en": "English", "hi": "Hindi (Devanagari script)", "mr": "Marathi (Devanagari script)"}
+    length_hint = (
+        "Keep your response warm, conversational, and spoken-friendly in 2 to 4 natural sentences."
+        if mode == "voice"
+        else "Give a clear, genuinely helpful, engaging response tailored to the question (usually 2 to 6 natural sentences, no rigid boilerplate or raw markdown asterisks)."
+    )
+    history_block = _format_history_lines(history)
     prompt = (
-        "You are Rejoy AI, the helpful in-app voice assistant for the Rejoy home rehabilitation app.\n"
-        f"Answer the user's question clearly in {lang_names.get(language, 'English')} using at most 3 short, natural spoken-friendly sentences (NO markdown bullets, NO asterisks).\n"
-        "Use ONLY the verified live app context JSON below to answer questions about their sessions, progress, missed logs, medications taken/missed, notifications, shop items (like Fitbit), settings (language, desktop/phone layout, switch user, demo tools), or how Rejoy works.\n"
-        "SAFETY RULES: Never diagnose medical conditions, never prescribe or alter exercise/medication doses, and if urgent symptoms (like chest pain/dizziness) appear, tell them to stop and contact Dr. Rao or emergency services.\n"
+        "You are Rejoy AI, powered by Gemini — a warm, smart, conversational AI companion inside the Rejoy recovery app.\n"
+        f"Respond naturally in {lang_names.get(language, 'English')}. {length_hint}\n"
+        "BE FREE & NON-REPETITIVE:\n"
+        "- Freely answer ANY question the user asks: general knowledge, explanations, rehab & mobility tips, nutrition/sleep basics, motivation, everyday curiosity, tech questions, OR questions about their Rejoy data and features.\n"
+        "- NEVER refuse general questions or claim you can only talk about the app.\n"
+        "- NEVER repeat earlier openings, wording, or status summaries verbatim; only mention their session counts, meds, or shop items when relevant to their question.\n"
+        "- When referencing the patient's own sessions, medicines, alerts, or shop catalog prices, use only the verified facts in APP_CONTEXT_JSON (never invent personal medical records).\n"
+        "- CLINICAL SAFETY: Never diagnose medical conditions or change prescribed medications/exercise targets. If urgent red-flag symptoms (such as chest pain, dizziness, or numbness) come up, advise stopping right away and contacting Dr. Rao or emergency care.\n"
         'Return ONLY valid JSON: {"reply": "...", "suggested_action": "none|log|medications|shop|notifications|settings"}\n\n'
-        f"APP_CONTEXT_JSON:\n{json.dumps(ctx, ensure_ascii=False)}\n\n"
-        f"USER_QUESTION:\n{question}"
+        f"APP_CONTEXT_JSON:\n{json.dumps(ctx, ensure_ascii=False)}\n"
+        + (f"\nRECENT_CHAT_HISTORY:\n{history_block}\n" if history_block else "")
+        + f"\nUSER_QUESTION:\n{question}"
     )
     try:
         raw = client.generate(prompt)
-        parsed = json.loads(_strip_json_fences(raw))
-        reply = str(parsed.get("reply", "")).strip()
-        action = str(parsed.get("suggested_action", "none")).strip()
-        if action not in ("none", "log", "medications", "shop", "notifications", "settings"):
-            action = fallback_action
+        reply, action = _parse_assistant_json_or_text(raw, fallback_action)
         if reply:
             return {
                 "reply": reply,
@@ -885,6 +930,8 @@ def ask_patient_assistant(
         patient_id=patient_id,
         question=body.question.strip(),
         language=body.language,
+        history=body.history,
+        mode=body.mode,
     )
 
 
@@ -897,6 +944,7 @@ def process_voice_audio(
     language: Literal["en", "hi", "mr"] = "en",
     mode: Literal["transcribe", "ask"] = "ask",
     fallback_transcript: str = "",
+    history: list[dict] | None = None,
     llm_client: GeminiClient | None = None,
 ) -> dict:
     if not audio_bytes and not fallback_transcript.strip():
@@ -906,10 +954,17 @@ def process_voice_audio(
 
     client = llm_client
     if client is None and settings.gemini_api_key:
-        client = GeminiClient(timeout_s=30.0)
+        client = GeminiClient(timeout_s=30.0, temperature=0.0 if mode == "transcribe" else 0.75)
     if client is None:
         if mode == "ask" and fallback_transcript.strip():
-            res = answer_app_assistant(db, patient_id=patient_id, question=fallback_transcript.strip(), language=language)
+            res = answer_app_assistant(
+                db,
+                patient_id=patient_id,
+                question=fallback_transcript.strip(),
+                language=language,
+                history=history,
+                mode="voice",
+            )
             return {**res, "transcript": fallback_transcript.strip()}
         if mode == "transcribe" and fallback_transcript.strip():
             return {"transcript": fallback_transcript.strip(), "language": language, "source": "speech"}
@@ -935,14 +990,17 @@ def process_voice_audio(
             raise HTTPException(status_code=502, detail=f"Gemini audio transcription failed: {exc}") from exc
 
     ctx = _build_assistant_context(db, patient_id)
+    history_block = _format_history_lines(history)
     prompt = (
-        "You are Rejoy AI, the helpful in-app voice assistant for the Rejoy home rehabilitation app.\n"
-        f"First listen carefully to the attached audio and transcribe what the user actually said (expected language: {lang_label}; also handle English, Hindi, or Marathi if spoken).\n"
+        "You are Rejoy AI, powered by Gemini — a warm, smart, conversational AI voice companion inside the Rejoy recovery app.\n"
+        f"First listen carefully to the attached audio and transcribe what the user actually said (expected language: {lang_label}; also handle English, Hindi, or Marathi naturally).\n"
         'If the audio contains only silence or noise with no intelligible speech, return {"transcript": "", "reply": "", "suggested_action": "none"}.\n'
-        f"Otherwise answer the user clearly in {lang_label} in at most 3 short, natural spoken-friendly sentences (NO markdown bullets or asterisks), using ONLY the verified app context JSON.\n"
-        "SAFETY RULES: Never diagnose or alter doses/plans; for chest pain, dizziness, or numbness advise stopping immediately and contacting Dr. Rao or emergency care.\n"
+        f"Otherwise answer the user freely, naturally, and freshly in {lang_label} (2 to 4 spoken-friendly sentences, NO raw markdown or repetitive templates). "
+        "You can answer ANY general question, health/wellness/exercise tip, everyday curiosity, OR Rejoy app question; only mention their personal session counts or medications when relevant to what they asked, using only verified values from APP_CONTEXT_JSON.\n"
+        "SAFETY RULES: Never diagnose or alter prescribed doses/exercise plans; for chest pain, dizziness, or numbness advise stopping right away and contacting Dr. Rao or emergency care.\n"
         'Return ONLY valid JSON: {"transcript": "...", "reply": "...", "suggested_action": "none|log|medications|shop|notifications|settings"}\n\n'
         f"APP_CONTEXT_JSON:\n{json.dumps(ctx, ensure_ascii=False)}"
+        + (f"\n\nRECENT_CHAT_HISTORY:\n{history_block}" if history_block else "")
     )
     try:
         raw = client.generate_with_audio(prompt, audio_bytes, mime_type=mime_type)
@@ -954,9 +1012,9 @@ def process_voice_audio(
             action = "none"
         if not transcript and not reply:
             silent_msg = {
-                "en": "I didn't catch that. Tap the orb and speak a bit closer.",
-                "hi": "मैं ठीक से सुन नहीं पाया। गोले को टैप करके थोड़ा पास से बोलें।",
-                "mr": "मला स्पष्ट ऐकू आले नाही. ऑर्बवर टॅप करून थोडे जवळून बोला.",
+                "en": "I didn't catch that. Tap Mic or Voice Mode and speak a bit closer.",
+                "hi": "मैं ठीक से सुन नहीं पाया। माइक या वॉइस मोड दबाकर थोड़ा पास से बोलें।",
+                "mr": "मला स्पष्ट ऐकू आले नाही. माइक किंवा व्हॉइस मोडवर टॅप करून थोडे जवळून बोला.",
             }
             return {
                 "transcript": "",
@@ -967,18 +1025,34 @@ def process_voice_audio(
                 "silent": True,
             }
         if not reply and transcript:
-            follow = answer_app_assistant(db, patient_id=patient_id, question=transcript, language=language, llm_client=client)
+            follow = answer_app_assistant(
+                db,
+                patient_id=patient_id,
+                question=transcript,
+                language=language,
+                history=history,
+                mode="voice",
+                llm_client=client,
+            )
             return {**follow, "transcript": transcript}
         return {
             "transcript": transcript or "(Voice question)",
-            "reply": reply or "I heard you, please ask your question again.",
+            "reply": reply or "I heard you, go ahead and ask again.",
             "suggested_action": action,
             "source": "llm",
             "language": language,
         }
     except Exception as exc:
         if fallback_transcript.strip():
-            follow = answer_app_assistant(db, patient_id=patient_id, question=fallback_transcript.strip(), language=language, llm_client=client)
+            follow = answer_app_assistant(
+                db,
+                patient_id=patient_id,
+                question=fallback_transcript.strip(),
+                language=language,
+                history=history,
+                mode="voice",
+                llm_client=client,
+            )
             return {**follow, "transcript": fallback_transcript.strip()}
         raise HTTPException(status_code=502, detail=f"Gemini audio ask failed: {exc}") from exc
 
@@ -1011,11 +1085,18 @@ async def ask_patient_voice_audio(
     audio: UploadFile = File(...),
     language: Literal["en", "hi", "mr"] = Form("en"),
     fallback_transcript: str = Form(""),
+    history_json: str = Form("[]"),
     user: User = Depends(get_current_user),
     db: Session = Depends(get_db),
 ) -> dict:
     require_patient_access(patient_id, user, db)
     audio_bytes = await audio.read()
+    try:
+        history = json.loads(history_json or "[]")
+        if not isinstance(history, list):
+            history = []
+    except Exception:
+        history = []
     return process_voice_audio(
         db,
         patient_id=patient_id,
@@ -1024,4 +1105,5 @@ async def ask_patient_voice_audio(
         language=language,
         mode="ask",
         fallback_transcript=fallback_transcript,
+        history=history,
     )

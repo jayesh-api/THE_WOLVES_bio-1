@@ -1,167 +1,293 @@
 {% from "_macros.html" import ai_companion %}
-<!-- Floating Rejoy Mascot Emoji Launcher (ONLY the emoji) + Siri-Animated Gemini Voice Assistant -->
+<!-- Unified Gemini AI Bar (Input + Mic + AI Voice Mode + Search) & Live Voice Mode Overlay -->
 <div
+  id="rejoy-ai-assistant"
   x-data="rejoyVoiceAssistant('{{ initial.patient.id }}', '{{ initial.preferences.language }}', {{ 'true' if demo_mode else 'false' }})"
   x-init="init()"
-  class="fixed bottom-20 right-3 sm:right-5 z-40"
+  class="mb-4"
 >
-  <!-- JUST the emoji launcher -->
-  <button
-    x-show="!open"
-    type="button"
-    @click="launchVoiceMode()"
-    class="rejoy-ai-fab"
-    aria-label="Open Rejoy Gemini Voice Assistant"
+  <!-- Compact AI Bar (No floating bubble!) -->
+  <form
+    @submit.prevent="searchFromBar()"
+    class="rejoy-ai-bar p-1.5 pl-3 flex items-center gap-1.5"
+    role="search"
+    aria-label="Gemini AI bar"
   >
-    {{ ai_companion(68, "ai-fab-char", -4) }}
-  </button>
+    <span class="hidden sm:flex w-8 h-8 rounded-full bg-leaf-soft text-evergreen items-center justify-center flex-none" aria-hidden="true">
+      <svg class="w-4 h-4"><use href="#i-sparkles"/></svg>
+    </span>
 
-  <!-- Gemini Siri-Style Voice Assistant Overlay -->
-  <div
-    x-show="open"
-    x-cloak
-    @keydown.escape.window="closeAssistant()"
-    role="dialog"
-    aria-modal="true"
-    aria-label="Rejoy Gemini Voice Assistant"
-    class="fixed inset-0 z-50 flex items-end sm:items-center justify-center sm:p-4 bg-ink/55 backdrop-blur-sm anim-fade"
-  >
-    <section
-      class="w-full sm:max-w-[420px] bg-oat rounded-t-3xl sm:rounded-3xl border-2 border-ink shadow-pop overflow-hidden flex flex-col max-h-[88vh] anim-slide"
-      @click.outside="closeAssistant()"
+    <input
+      x-ref="barInput"
+      type="text"
+      x-model="draft"
+      :placeholder="uiLabel('bar_placeholder')"
+      class="bg-transparent border-0 focus:outline-none text-small text-ink placeholder:text-slate flex-1 min-w-0 py-1.5 px-1"
+      aria-label="Ask Gemini anything"
     >
-      <!-- Header -->
-      <div class="px-5 pt-4 pb-2 flex items-center justify-between gap-2">
-        <div class="flex items-center gap-2">
-          <span class="px-2.5 py-0.5 rounded-full bg-white border border-mist text-[11px] font-semibold text-ink" x-text="langTag()"></span>
-          <span class="text-caption font-semibold text-slate">Gemini Live Voice</span>
-        </div>
 
-        <div class="flex items-center gap-1.5">
-          <button
-            type="button"
-            @click="autoSpeak = !autoSpeak; if (!autoSpeak) stopSpeaking();"
-            class="px-2.5 py-1 rounded-full text-[11px] font-semibold border border-mist bg-white text-ink"
-          >
-            <span x-text="autoSpeak ? '🔊 Auto voice' : '🔇 Muted'"></span>
-          </button>
-          <button
-            type="button"
-            @click="closeAssistant()"
-            aria-label="Close voice assistant"
-            class="w-9 h-9 rounded-full bg-white border border-mist flex items-center justify-center text-ink"
-          >
-            <svg class="w-4 h-4" aria-hidden="true"><use href="#i-x"/></svg>
-          </button>
-        </div>
+    <!-- Quick Mic Symbol Button -->
+    <button
+      type="button"
+      @click="toggleBarMic()"
+      class="w-10 h-10 rounded-full flex items-center justify-center flex-none border-2 transition-colors"
+      :class="barListening ? 'bg-coral text-white border-coral animate-pulse' : 'bg-oat text-ink border-mist hover:border-ink'"
+      :aria-label="barListening ? 'Stop listening' : 'Mic voice input'"
+      :aria-pressed="barListening"
+      title="Mic"
+    >
+      <svg class="w-4 h-4" aria-hidden="true"><use href="#i-mic"/></svg>
+    </button>
+
+    <!-- AI Voice Mode Button (beside Mic) -->
+    <button
+      type="button"
+      @click="launchVoiceMode()"
+      class="h-10 px-2.5 sm:px-3 rounded-full flex items-center justify-center gap-1.5 flex-none border-2 border-dusk/50 bg-dusk-soft text-dusk-ink hover:bg-dusk hover:text-white text-caption font-semibold transition-colors whitespace-nowrap"
+      aria-label="AI Voice Mode"
+      title="AI Voice Mode"
+    >
+      <svg class="w-4 h-4 flex-none" aria-hidden="true"><use href="#i-waveform"/></svg>
+      <span class="sm:hidden" x-text="uiLabel('voice_short')">Voice</span>
+      <span class="hidden sm:inline" x-text="uiLabel('voice_mode')">Voice mode</span>
+    </button>
+
+    <!-- Search Button (uses Gemini key) -->
+    <button
+      type="submit"
+      :disabled="busy"
+      class="h-10 w-10 sm:w-auto sm:px-3.5 rounded-full flex items-center justify-center gap-1.5 flex-none bg-evergreen text-oat hover:bg-ink text-caption font-semibold transition-colors disabled:opacity-60 whitespace-nowrap"
+      aria-label="Search with Gemini AI"
+      title="Search"
+    >
+      <svg class="w-4 h-4 flex-none" aria-hidden="true"><use href="#i-search"/></svg>
+      <span class="hidden sm:inline" x-text="busy ? '…' : uiLabel('search_btn')">Search</span>
+    </button>
+  </form>
+
+  <!-- Inline Gemini AI Response Card (when using the AI Bar) -->
+  <div
+    x-show="barReplyOpen && !open"
+    x-cloak
+    class="mt-2.5 bg-white rounded-lg border-2 border-evergreen/35 p-4 space-y-2.5 anim-fade"
+    role="region"
+    aria-live="polite"
+    aria-label="Gemini AI reply"
+  >
+    <div class="flex items-center justify-between gap-2">
+      <div class="flex items-center gap-2 min-w-0">
+        <span class="w-6 h-6 rounded-full bg-leaf-soft text-evergreen flex items-center justify-center flex-none" aria-hidden="true">
+          <svg class="w-3.5 h-3.5"><use href="#i-sparkles"/></svg>
+        </span>
+        <span class="text-caption font-semibold text-ink">Gemini AI</span>
+        <span x-show="barListening" class="text-[11px] font-semibold text-coral-ink">Listening…</span>
       </div>
 
-      <!-- Siri / Gemini Interactive Orb Stage -->
-      <div class="px-5 py-3 flex flex-col items-center text-center gap-2 bg-gradient-to-b from-oat via-white/70 to-oat border-b border-mist">
+      <div class="flex items-center gap-1.5 flex-none">
+        <button
+          x-show="latestAiMessage()"
+          type="button"
+          @click="openConversationDrawer()"
+          class="px-2.5 py-1 rounded-full bg-oat border border-mist text-[11px] font-semibold text-ink hover:border-ink"
+          x-text="uiLabel('open_voice_chat')"
+        ></button>
         <button
           type="button"
-          @click="toggleMic()"
-          class="siri-orb-wrap focus-visible:outline-sky-ink cursor-pointer"
-          :class="{
-            'is-listening': voiceState === 'listening',
-            'is-thinking': voiceState === 'thinking',
-            'is-speaking': voiceState === 'speaking'
-          }"
-          aria-label="Tap orb to speak or stop"
+          @click="dismissBarReply()"
+          aria-label="Dismiss Gemini reply"
+          class="w-7 h-7 rounded-full bg-oat flex items-center justify-center text-slate hover:text-ink"
         >
-          <span class="siri-orb-halo" aria-hidden="true"></span>
-          <span class="siri-orb-ring" aria-hidden="true"></span>
-          <span class="siri-orb-core">
-            {{ ai_companion(74, "ai-orb-char", 0) }}
-          </span>
+          <svg class="w-3.5 h-3.5" aria-hidden="true"><use href="#i-x"/></svg>
         </button>
+      </div>
+    </div>
 
-        <!-- Dynamic Siri Fluid Wave Bars -->
-        <div class="h-12 flex items-center justify-center gap-1.5" aria-hidden="true">
-          <template x-for="(h, i) in waveBars" :key="i">
-            <span
-              class="siri-wave-bar"
-              :style="`height: ${h}px; background-color: ${waveColor(i)};`"
-            ></span>
+    <p x-show="barErr" x-cloak class="text-caption text-coral-ink" x-text="barErr"></p>
+
+    <div x-show="busy && !latestPendingDone()" class="flex items-center gap-2 text-small text-slate">
+      <span class="inline-block w-2 h-2 rounded-full bg-evergreen animate-ping"></span>
+      <span x-text="stateStatusLabel()"></span>
+    </div>
+
+    <template x-if="latestUserMessage()">
+      <p class="text-caption text-slate truncate" x-text="latestUserMessage().text"></p>
+    </template>
+
+    <template x-if="latestAiMessage()">
+      <div class="space-y-2">
+        <p class="text-small text-ink whitespace-pre-wrap leading-relaxed" x-text="latestAiMessage().text"></p>
+        <div class="flex flex-wrap items-center justify-between gap-2 pt-1.5 border-t border-mist">
+          <div class="flex items-center gap-3">
+            <button
+              type="button"
+              @click="speakingBar ? stopSpeaking() : speak(latestAiMessage().text, true)"
+              class="text-caption font-semibold text-evergreen inline-flex items-center gap-1 hover:underline"
+            >
+              <svg class="w-3.5 h-3.5" aria-hidden="true"><use href="#i-volume"/></svg>
+              <span x-text="speakingBar ? 'Stop' : uiLabel('listen')"></span>
+            </button>
+            <button
+              x-show="latestAiMessage().action && latestAiMessage().action !== 'none'"
+              type="button"
+              @click="triggerAction(latestAiMessage().action)"
+              class="text-caption font-semibold text-sky-ink hover:underline"
+              x-text="actionLabel(latestAiMessage().action)"
+            ></button>
+          </div>
+          <span class="text-[11px] text-slate" x-show="messages.length > 2" x-text="`${Math.floor(messages.length / 2)} turns`"></span>
+        </div>
+      </div>
+    </template>
+  </div>
+
+  <!-- Gemini Siri-Style Live Voice Mode Overlay -->
+  <template x-teleport="body">
+    <div
+      x-show="open"
+      x-cloak
+      @keydown.escape.window="closeAssistant()"
+      role="dialog"
+      aria-modal="true"
+      aria-label="Rejoy Gemini Voice Assistant"
+      class="fixed inset-0 z-50 flex items-end sm:items-center justify-center sm:p-4 bg-ink/55 backdrop-blur-sm anim-fade"
+    >
+      <section
+        class="w-full sm:max-w-[420px] bg-oat rounded-t-3xl sm:rounded-3xl border-2 border-ink shadow-pop overflow-hidden flex flex-col max-h-[88vh] anim-slide"
+        @click.outside="closeAssistant()"
+      >
+        <!-- Header -->
+        <div class="px-5 pt-4 pb-2 flex items-center justify-between gap-2">
+          <div class="flex items-center gap-2">
+            <span class="px-2.5 py-0.5 rounded-full bg-white border border-mist text-[11px] font-semibold text-ink" x-text="langTag()"></span>
+            <span class="text-caption font-semibold text-slate">Gemini AI Voice</span>
+          </div>
+
+          <div class="flex items-center gap-1.5">
+            <button
+              type="button"
+              @click="autoSpeak = !autoSpeak; if (!autoSpeak) stopSpeaking();"
+              class="px-2.5 py-1 rounded-full text-[11px] font-semibold border border-mist bg-white text-ink"
+            >
+              <span x-text="autoSpeak ? '🔊 Auto voice' : '🔇 Muted'"></span>
+            </button>
+            <button
+              type="button"
+              @click="closeAssistant()"
+              aria-label="Close voice assistant"
+              class="w-9 h-9 rounded-full bg-white border border-mist flex items-center justify-center text-ink"
+            >
+              <svg class="w-4 h-4" aria-hidden="true"><use href="#i-x"/></svg>
+            </button>
+          </div>
+        </div>
+
+        <!-- Siri / Gemini Interactive Orb Stage -->
+        <div class="px-5 py-3 flex flex-col items-center text-center gap-2 bg-gradient-to-b from-oat via-white/70 to-oat border-b border-mist">
+          <button
+            type="button"
+            @click="toggleMic()"
+            class="siri-orb-wrap focus-visible:outline-sky-ink cursor-pointer"
+            :class="{
+              'is-listening': voiceState === 'listening',
+              'is-thinking': voiceState === 'thinking',
+              'is-speaking': voiceState === 'speaking'
+            }"
+            aria-label="Tap orb to speak or stop"
+          >
+            <span class="siri-orb-halo" aria-hidden="true"></span>
+            <span class="siri-orb-ring" aria-hidden="true"></span>
+            <span class="siri-orb-core">
+              {{ ai_companion(74, "ai-orb-char", 0) }}
+            </span>
+          </button>
+
+          <!-- Dynamic Siri Fluid Wave Bars -->
+          <div class="h-12 flex items-center justify-center gap-1.5" aria-hidden="true">
+            <template x-for="(h, i) in waveBars" :key="i">
+              <span
+                class="siri-wave-bar"
+                :style="`height: ${h}px; background-color: ${waveColor(i)};`"
+              ></span>
+            </template>
+          </div>
+
+          <p class="text-small font-semibold text-ink" x-text="stateStatusLabel()"></p>
+          <p x-show="voiceErr" x-cloak class="text-caption text-coral-ink max-w-[340px]" x-text="voiceErr"></p>
+        </div>
+
+        <!-- Conversation Transcript -->
+        <div class="p-4 space-y-2.5 overflow-y-auto flex-1 min-h-[140px]" x-ref="chatScroll">
+          <template x-if="messages.length === 0">
+            <div class="space-y-2">
+              <p class="text-caption text-slate text-center" x-text="uiLabel('welcome')"></p>
+              <div class="flex flex-wrap justify-center gap-1.5">
+                <template x-for="chip in suggestionChips()" :key="chip">
+                  <button
+                    type="button"
+                    @click="askText(chip, 'voice')"
+                    class="px-3 py-1.5 rounded-full bg-white border border-mist hover:border-ink text-caption font-medium text-ink"
+                    x-text="chip"
+                  ></button>
+                </template>
+              </div>
+            </div>
+          </template>
+
+          <template x-for="(msg, idx) in messages" :key="idx">
+            <div class="flex flex-col" :class="msg.role === 'user' ? 'items-end' : 'items-start'">
+              <div
+                class="max-w-[90%] rounded-2xl px-3.5 py-2.5 text-small space-y-1.5"
+                :class="msg.role === 'user' ? 'bg-ink text-oat on-ink' : 'bg-white border border-mist text-ink'"
+              >
+                <p class="whitespace-pre-wrap" x-text="msg.text"></p>
+                <div x-show="msg.role === 'ai'" class="flex flex-wrap items-center justify-between gap-2 pt-1 border-t border-mist/70">
+                  <button type="button" @click="speak(msg.text)" class="text-caption font-semibold text-evergreen inline-flex items-center gap-1 hover:underline">
+                    <svg class="w-3.5 h-3.5" aria-hidden="true"><use href="#i-volume"/></svg>
+                    <span x-text="uiLabel('listen')"></span>
+                  </button>
+                  <button
+                    x-show="msg.action && msg.action !== 'none'"
+                    type="button"
+                    @click="triggerAction(msg.action)"
+                    class="text-caption font-semibold text-sky-ink hover:underline"
+                    x-text="actionLabel(msg.action)"
+                  ></button>
+                </div>
+              </div>
+            </div>
           </template>
         </div>
 
-        <p class="text-small font-semibold text-ink" x-text="stateStatusLabel()"></p>
-        <p x-show="voiceErr" x-cloak class="text-caption text-coral-ink max-w-[340px]" x-text="voiceErr"></p>
-      </div>
+        <!-- Bottom Input Row (Voice Orb trigger + Text Fallback) -->
+        <form @submit.prevent="submitDraft()" class="p-3 bg-white border-t-2 border-mist flex items-center gap-2">
+          <button
+            type="button"
+            @click="toggleMic()"
+            class="w-11 h-11 rounded-full flex items-center justify-center flex-none border-2 transition-colors"
+            :class="voiceState === 'listening' ? 'bg-coral text-white border-coral animate-pulse' : 'bg-leaf-soft text-leaf-ink border-leaf hover:bg-evergreen hover:text-oat'"
+            :aria-label="voiceState === 'listening' ? 'Stop voice input' : 'Speak question'"
+          >
+            <svg class="w-5 h-5" aria-hidden="true"><use href="#i-mic"/></svg>
+          </button>
 
-      <!-- Conversation Transcript -->
-      <div class="p-4 space-y-2.5 overflow-y-auto flex-1 min-h-[140px]" x-ref="chatScroll">
-        <template x-if="messages.length === 0">
-          <div class="space-y-2">
-            <p class="text-caption text-slate text-center" x-text="uiLabel('welcome')"></p>
-            <div class="flex flex-wrap justify-center gap-1.5">
-              <template x-for="chip in suggestionChips()" :key="chip">
-                <button
-                  type="button"
-                  @click="askText(chip)"
-                  class="px-3 py-1.5 rounded-full bg-white border border-mist hover:border-ink text-caption font-medium text-ink"
-                  x-text="chip"
-                ></button>
-              </template>
-            </div>
-          </div>
-        </template>
+          <input
+            type="text"
+            x-model="draft"
+            :placeholder="uiLabel('placeholder')"
+            class="field-input min-h-[44px] py-2 text-small flex-1 min-w-0"
+          >
 
-        <template x-for="(msg, idx) in messages" :key="idx">
-          <div class="flex flex-col" :class="msg.role === 'user' ? 'items-end' : 'items-start'">
-            <div
-              class="max-w-[90%] rounded-2xl px-3.5 py-2.5 text-small space-y-1.5"
-              :class="msg.role === 'user' ? 'bg-ink text-oat on-ink' : 'bg-white border border-mist text-ink'"
-            >
-              <p class="whitespace-pre-wrap" x-text="msg.text"></p>
-              <div x-show="msg.role === 'ai'" class="flex flex-wrap items-center justify-between gap-2 pt-1 border-t border-mist/70">
-                <button type="button" @click="speak(msg.text)" class="text-caption font-semibold text-evergreen inline-flex items-center gap-1 hover:underline">
-                  <svg class="w-3.5 h-3.5" aria-hidden="true"><use href="#i-volume"/></svg>
-                  <span x-text="uiLabel('listen')"></span>
-                </button>
-                <button
-                  x-show="msg.action && msg.action !== 'none'"
-                  type="button"
-                  @click="triggerAction(msg.action)"
-                  class="text-caption font-semibold text-sky-ink hover:underline"
-                  x-text="actionLabel(msg.action)"
-                ></button>
-              </div>
-            </div>
-          </div>
-        </template>
-      </div>
-
-      <!-- Bottom Input Row (Voice Orb trigger + Text Fallback) -->
-      <form @submit.prevent="submitDraft()" class="p-3 bg-white border-t-2 border-mist flex items-center gap-2">
-        <button
-          type="button"
-          @click="toggleMic()"
-          class="w-11 h-11 rounded-full flex items-center justify-center flex-none border-2 transition-colors"
-          :class="voiceState === 'listening' ? 'bg-coral text-white border-coral animate-pulse' : 'bg-leaf-soft text-leaf-ink border-leaf hover:bg-evergreen hover:text-oat'"
-          :aria-label="voiceState === 'listening' ? 'Stop voice input' : 'Speak question'"
-        >
-          <svg class="w-5 h-5" aria-hidden="true"><use href="#i-mic"/></svg>
-        </button>
-
-        <input
-          type="text"
-          x-model="draft"
-          :placeholder="uiLabel('placeholder')"
-          class="field-input min-h-[44px] py-2 text-small flex-1 min-w-0"
-        >
-
-        <button
-          type="submit"
-          :disabled="!draft.trim() || busy"
-          class="btn btn--primary min-h-[44px] px-3.5 text-caption flex-none"
-        >
-          <span x-text="uiLabel('send')"></span>
-        </button>
-      </form>
-    </section>
-  </div>
+          <button
+            type="submit"
+            :disabled="!draft.trim() || busy"
+            class="btn btn--primary min-h-[44px] px-3.5 text-caption flex-none"
+          >
+            <span x-text="uiLabel('send')"></span>
+          </button>
+        </form>
+      </section>
+    </div>
+  </template>
 </div>
 
 <script>
@@ -171,6 +297,11 @@
       lang: (window.rejoyGetSavedLang && window.rejoyGetSavedLang(initialLang)) || 'en',
       demoMode,
       open: false,
+      barReplyOpen: false,
+      barListening: false,
+      barRec: null,
+      barErr: '',
+      speakingBar: false,
       autoSpeak: true,
       voiceState: 'idle',
       rec: null,
@@ -215,19 +346,19 @@
         const map = {
           en: {
             idle: 'Tap the orb to speak or type below',
-            listening: 'Listening… speak naturally (tap orb when done)',
+            listening: 'Listening… speak naturally (tap to stop)',
             thinking: 'Gemini AI is thinking…',
             speaking: 'Speaking… (tap orb to interrupt)'
           },
           hi: {
             idle: 'बोलने के लिए ऑर्ब दबाएँ या नीचे लिखें',
-            listening: 'सुन रहा हूँ… बोलें (होने पर ऑर्ब दबाएँ)',
+            listening: 'सुन रहा हूँ… बोलें (रोकने के लिए दबाएँ)',
             thinking: 'Gemini AI सोच रहा है…',
             speaking: 'बोल रहा हूँ… (रोकने के लिए दबाएँ)'
           },
           mr: {
             idle: 'बोलण्यासाठी ऑर्ब दाबा किंवा खाली टाइप करा',
-            listening: 'ऐकत आहे… बोला (पूर्ण झाल्यावर ऑर्ब दाबा)',
+            listening: 'ऐकत आहे… बोला (थांबवण्यासाठी दाबा)',
             thinking: 'Gemini AI विचार करत आहे…',
             speaking: 'बोलत आहे… (थांबवण्यासाठी दाबा)'
           }
@@ -238,22 +369,37 @@
       uiLabel(key) {
         const copy = {
           en: {
-            welcome: 'Ask anything about sessions, missed logs, medicines, Fitbit shop, settings, or Rejoy.',
+            welcome: 'Ask Gemini anything — rehab exercises, wellness, medicines, Fitbit gear, or general questions.',
             listen: 'Speak',
-            placeholder: 'Type if mic is unavailable…',
-            send: 'Ask'
+            placeholder: 'Ask anything or follow up…',
+            send: 'Ask',
+            bar_placeholder: 'Ask Gemini anything…',
+            voice_short: 'Voice',
+            voice_mode: 'Voice mode',
+            search_btn: 'Search',
+            open_voice_chat: 'Voice chat'
           },
           hi: {
-            welcome: 'सत्र, छूटे लॉग, दवाइयाँ, Fitbit शॉप या सेटिंग्स के बारे में बोलकर या लिखकर पूछें।',
+            welcome: 'Gemini से कुछ भी पूछें — व्यायाम, स्वास्थ्य, दवाइयाँ, Fitbit शॉप या कोई भी सामान्य सवाल।',
             listen: 'सुनें',
-            placeholder: 'माइक न हो तो यहाँ लिखें…',
-            send: 'पूछें'
+            placeholder: 'कुछ भी पूछें…',
+            send: 'पूछें',
+            bar_placeholder: 'Gemini से कुछ भी पूछें…',
+            voice_short: 'वॉइस',
+            voice_mode: 'वॉइस मोड',
+            search_btn: 'खोजें',
+            open_voice_chat: 'वॉइस चैट'
           },
           mr: {
-            welcome: 'सत्रे, चुकलेल्या नोंदी, औषधे, Fitbit शॉप किंवा सेटिंग्जबद्दल बोलून किंवा लिहून विचारा.',
+            welcome: 'Gemini ला काहीही विचारा — व्यायाम, आरोग्य, औषधे, Fitbit शॉप किंवा कोणताही सामान्य प्रश्न.',
             listen: 'ऐका',
-            placeholder: 'माइक नसल्यास येथे लिहा…',
-            send: 'विचारा'
+            placeholder: 'काहीही विचारा…',
+            send: 'विचारा',
+            bar_placeholder: 'Gemini ला काहीही विचारा…',
+            voice_short: 'व्हॉइस',
+            voice_mode: 'व्हॉइस मोड',
+            search_btn: 'शोधा',
+            open_voice_chat: 'व्हॉइस चॅट'
           }
         };
         const d = copy[this.lang] || copy.en;
@@ -261,12 +407,12 @@
       },
       suggestionChips() {
         if (this.lang === 'hi') {
-          return ['मेरा सप्ताह कैसा है?', 'कौन-सी दवा छूटी?', 'शॉप में Fitbit दिखाएँ'];
+          return ['आज का शेड्यूल क्या है?', 'रीहैब में अच्छी नींद के टिप्स', 'शॉप में Fitbit दिखाएँ'];
         }
         if (this.lang === 'mr') {
-          return ['माझा आठवडा कसा आहे?', 'कोणती औषधे चुकली?', 'शॉपमधील Fitbit दाखवा'];
+          return ['आजचे वेळापत्रक काय आहे?', 'व्यायामानंतर रिकव्हरी टिप्स', 'शॉपमधील Fitbit दाखवा'];
         }
-        return ['How is my week going?', 'Which meds did I miss?', 'Show Fitbit in Shop'];
+        return ['What is my plan today?', 'Give me a fresh recovery tip', 'Compare Fitbit gear in Shop'];
       },
       actionLabel(action) {
         const map = {
@@ -277,6 +423,31 @@
           settings: { en: 'Open Settings →', hi: 'सेटिंग्स खोलें →', mr: 'सेटिंग्ज उघडा →' }
         };
         return (map[action] && (map[action][this.lang] || map[action].en)) || '';
+      },
+      latestUserMessage() {
+        for (let i = this.messages.length - 1; i >= 0; i--) {
+          if (this.messages[i].role === 'user') return this.messages[i];
+        }
+        return null;
+      },
+      latestAiMessage() {
+        for (let i = this.messages.length - 1; i >= 0; i--) {
+          if (this.messages[i].role === 'ai') return this.messages[i];
+        }
+        return null;
+      },
+      latestPendingDone() {
+        if (!this.messages.length) return false;
+        return this.messages[this.messages.length - 1].role === 'ai';
+      },
+      dismissBarReply() {
+        this.barReplyOpen = false;
+        this.barErr = '';
+        this.stopSpeaking();
+      },
+      openConversationDrawer() {
+        this.open = true;
+        this.scrollBottom();
       },
       triggerAction(action) {
         const suffix = this.demoMode ? '' : '?demo=0';
@@ -297,6 +468,10 @@
         }
       },
       launchVoiceMode() {
+        if (this.barListening && this.barRec) {
+          try { this.barRec.stop(); } catch (e) {}
+          this.barListening = false;
+        }
         this.open = true;
         this.voiceErr = '';
         this.$nextTick(() => {
@@ -312,18 +487,24 @@
         this.voiceState = 'idle';
         this.open = false;
       },
-      speak(text) {
+      speak(text, fromBar = false) {
         if (!window.RejoyVoice || !text) return;
-        this.voiceState = 'speaking';
-        this.startSyntheticWaves('speaking');
+        if (fromBar) {
+          this.speakingBar = true;
+        } else {
+          this.voiceState = 'speaking';
+          this.startSyntheticWaves('speaking');
+        }
         const started = window.RejoyVoice.speak(text, this.lang, (isSpeaking) => {
           if (!isSpeaking) {
+            this.speakingBar = false;
             this.stopSyntheticWaves();
             if (this.voiceState === 'speaking') this.voiceState = 'idle';
           }
         });
         if (!started) {
           setTimeout(() => {
+            this.speakingBar = false;
             this.stopSyntheticWaves();
             if (this.voiceState === 'speaking') this.voiceState = 'idle';
           }, 1600);
@@ -331,8 +512,55 @@
       },
       stopSpeaking() {
         window.RejoyVoice && window.RejoyVoice.stopSpeaking();
+        this.speakingBar = false;
         this.stopSyntheticWaves();
         if (this.voiceState === 'speaking') this.voiceState = 'idle';
+      },
+      toggleBarMic() {
+        this.barErr = '';
+        if (this.barListening && this.barRec) {
+          this.barRec.stop();
+          return;
+        }
+        if (!window.RejoyVoice || !window.RejoyVoice.isSttSupported()) {
+          this.barReplyOpen = true;
+          this.barErr = window.RejoyVoice
+            ? window.RejoyVoice.describeMicError('unsupported', this.lang)
+            : 'Microphone unavailable.';
+          return;
+        }
+        this.barReplyOpen = true;
+        this.barListening = true;
+        this.barRec = window.RejoyVoice.listen({
+          lang: this.lang,
+          autoStopSilence: true,
+          onResult: (transcript) => {
+            this.barListening = false;
+            this.draft = transcript;
+            this.askText(transcript, 'search');
+          },
+          onAudioBlob: async (blob, mime, fallbackTranscript) => {
+            this.barListening = false;
+            await this.askAudioBlob(blob, mime, fallbackTranscript || '', true);
+          },
+          onError: (code) => {
+            this.barListening = false;
+            this.barErr = window.RejoyVoice.describeMicError(code, this.lang);
+          },
+          onEnd: () => {
+            this.barListening = false;
+          }
+        });
+      },
+      searchFromBar() {
+        const q = (this.draft || '').trim();
+        if (!q) {
+          if (this.$refs.barInput) this.$refs.barInput.focus();
+          return;
+        }
+        this.barErr = '';
+        this.barReplyOpen = true;
+        this.askText(q, 'search');
       },
       toggleMic() {
         this.voiceErr = '';
@@ -359,10 +587,10 @@
           },
           onResult: (transcript) => {
             this.voiceState = 'idle';
-            this.askText(transcript);
+            this.askText(transcript, 'voice');
           },
           onAudioBlob: async (blob, mime, fallbackTranscript) => {
-            await this.askAudioBlob(blob, mime, fallbackTranscript || '');
+            await this.askAudioBlob(blob, mime, fallbackTranscript || '', false);
           },
           onError: (code) => {
             this.voiceState = 'idle';
@@ -377,15 +605,22 @@
           }
         });
       },
-      async askAudioBlob(blob, mime, fallbackTranscript) {
+      async askAudioBlob(blob, mime, fallbackTranscript, fromBar = false) {
         if (this.busy) return;
         this.busy = true;
-        this.voiceState = 'thinking';
-        this.startSyntheticWaves('thinking');
-        this.voiceErr = '';
+        const recentHistory = this.messages.slice(-6).map(m => ({ role: m.role, text: m.text }));
+        if (!fromBar) {
+          this.voiceState = 'thinking';
+          this.startSyntheticWaves('thinking');
+          this.voiceErr = '';
+        } else {
+          this.barReplyOpen = true;
+          this.barErr = '';
+        }
         const fd = new FormData();
         fd.append('audio', blob, 'voice.webm');
         fd.append('language', this.lang);
+        fd.append('history_json', JSON.stringify(recentHistory));
         if (fallbackTranscript) fd.append('fallback_transcript', fallbackTranscript);
         try {
           const res = await fetch(`/api/patients/${this.patientId}/voice/ask`, {
@@ -394,17 +629,24 @@
           });
           const data = await res.json();
           if (!res.ok) {
-            this.voiceState = 'idle';
-            this.stopSyntheticWaves();
-            this.voiceErr = data.detail || 'Could not process voice audio.';
+            if (fromBar) this.barErr = data.detail || 'Could not process voice audio.';
+            else {
+              this.voiceState = 'idle';
+              this.stopSyntheticWaves();
+              this.voiceErr = data.detail || 'Could not process voice audio.';
+            }
             return;
           }
           if (data.silent) {
-            this.voiceState = 'idle';
-            this.stopSyntheticWaves();
-            this.voiceErr = data.reply || 'No speech heard.';
+            if (fromBar) this.barErr = data.reply || 'No speech heard.';
+            else {
+              this.voiceState = 'idle';
+              this.stopSyntheticWaves();
+              this.voiceErr = data.reply || 'No speech heard.';
+            }
             return;
           }
+          if (fromBar && data.transcript) this.draft = data.transcript;
           this.messages.push({ role: 'user', text: data.transcript || '🎤 Voice message' });
           this.messages.push({
             role: 'ai',
@@ -413,8 +655,8 @@
             action: data.suggested_action || 'none'
           });
           this.scrollBottom();
-          if (this.autoSpeak && data.reply) {
-            this.speak(data.reply);
+          if (!fromBar && this.autoSpeak && data.reply) {
+            this.speak(data.reply, false);
           } else {
             this.voiceState = 'idle';
             this.stopSyntheticWaves();
@@ -422,7 +664,8 @@
         } catch (e) {
           this.voiceState = 'idle';
           this.stopSyntheticWaves();
-          this.voiceErr = 'Could not reach Gemini voice right now.';
+          if (fromBar) this.barErr = 'Could not reach Gemini AI right now.';
+          else this.voiceErr = 'Could not reach Gemini voice right now.';
         } finally {
           this.busy = false;
           this.scrollBottom();
@@ -432,23 +675,36 @@
         const q = this.draft.trim();
         if (!q) return;
         this.draft = '';
-        this.askText(q);
+        this.askText(q, 'voice');
       },
-      async askText(question) {
+      async askText(question, askMode = 'search') {
         const q = (question || '').trim();
         if (!q || this.busy) return;
-        this.draft = '';
-        this.voiceErr = '';
+        const recentHistory = this.messages.slice(-6).map(m => ({ role: m.role, text: m.text }));
+        if (askMode === 'voice') {
+          this.draft = '';
+          this.voiceErr = '';
+        } else {
+          this.barErr = '';
+          this.barReplyOpen = true;
+        }
         this.messages.push({ role: 'user', text: q });
         this.busy = true;
-        this.voiceState = 'thinking';
-        this.startSyntheticWaves('thinking');
+        if (this.open) {
+          this.voiceState = 'thinking';
+          this.startSyntheticWaves('thinking');
+        }
         this.scrollBottom();
         try {
           const res = await fetch(`/api/patients/${this.patientId}/assistant`, {
             method: 'POST',
             headers: { 'Content-Type': 'application/json' },
-            body: JSON.stringify({ question: q, language: this.lang })
+            body: JSON.stringify({
+              question: q,
+              language: this.lang,
+              history: recentHistory,
+              mode: askMode === 'voice' ? 'voice' : 'search'
+            })
           });
           const data = await res.json();
           const reply = (res.ok && data.reply) ? data.reply : 'Sorry, I could not answer right now.';
@@ -459,8 +715,8 @@
             action: data.suggested_action || 'none'
           });
           this.scrollBottom();
-          if (this.autoSpeak) {
-            this.speak(reply);
+          if (this.open && this.autoSpeak) {
+            this.speak(reply, false);
           } else {
             this.voiceState = 'idle';
             this.stopSyntheticWaves();
@@ -468,7 +724,7 @@
         } catch (e) {
           this.voiceState = 'idle';
           this.stopSyntheticWaves();
-          this.messages.push({ role: 'ai', text: 'Could not reach the assistant right now.', action: 'none' });
+          this.messages.push({ role: 'ai', text: 'Could not reach Gemini AI right now.', action: 'none' });
         } finally {
           this.busy = false;
           this.scrollBottom();

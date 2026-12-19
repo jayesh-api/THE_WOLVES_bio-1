@@ -16,7 +16,7 @@ from app.api.extras_routes import (
     _build_notifications_payload,
 )
 from app.api.patient_routes import _build_patient_payload
-from app.auth import get_optional_user
+from app.auth import get_optional_user, is_gate_authenticated
 from app.config import settings
 from app.db import get_db
 from app.models import Patient, User
@@ -34,11 +34,18 @@ def _demo_mode(request: Request) -> bool:
 
 @router.get("/", response_class=HTMLResponse)
 def signin_page(request: Request, db: Session = Depends(get_db)):
-    users = db.scalars(select(User).order_by(User.role.desc(), User.id)).all()
+    locked = settings.login_required and not is_gate_authenticated(request)
+    users = [] if locked else db.scalars(select(User).order_by(User.role.desc(), User.id)).all()
     return templates.TemplateResponse(
         request,
         "signin.html",
-        {"users": users, "demo_mode": _demo_mode(request)},
+        {
+            "users": users,
+            "locked": locked,
+            "login_required": settings.login_required,
+            "auth_configured": settings.auth_configured,
+            "demo_mode": _demo_mode(request),
+        },
     )
 
 

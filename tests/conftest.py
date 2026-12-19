@@ -63,13 +63,24 @@ def make_fresh_db(tmp_path, monkeypatch):
 
 @pytest.fixture
 def clean_app_env(tmp_path, monkeypatch):
+    from app.api.auth_routes import reset_login_rate_limits
+
     db_file = tmp_path / "app_test.db"
     monkeypatch.setenv("DATABASE_URL", f"sqlite:///{db_file}")
     monkeypatch.setenv("SESSION_SECRET", "test-session-secret-not-for-prod")
     monkeypatch.delenv("GEMINI_API_KEY", raising=False)
     monkeypatch.delenv("OLOSTEP_API_KEY", raising=False)
+    monkeypatch.delenv("APP_LOGIN_USERNAME", raising=False)
+    monkeypatch.delenv("APP_LOGIN_PASSWORD", raising=False)
+    monkeypatch.delenv("APP_LOGIN_USERNAME_HASH", raising=False)
+    monkeypatch.delenv("APP_LOGIN_PASSWORD_HASH", raising=False)
+    monkeypatch.delenv("VERCEL", raising=False)
+    monkeypatch.delenv("VERCEL_ENV", raising=False)
+    monkeypatch.delenv("VERCEL_URL", raising=False)
+    reset_login_rate_limits()
     reset_engine_cache()
     yield db_file
+    reset_login_rate_limits()
     reset_engine_cache()
 
 

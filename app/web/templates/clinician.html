@@ -28,6 +28,14 @@
         </span>
         {% endif %}
         <a href="/{% if not demo_mode %}?demo=0{% endif %}" class="btn--link text-small">Switch user</a>
+        <button
+          type="button"
+          onclick="fetch('/api/auth/logout',{method:'POST'}).finally(()=>{window.location.href='/';})"
+          class="btn btn--soft min-h-[34px] px-3 text-caption"
+        >
+          <svg class="w-3.5 h-3.5" aria-hidden="true"><use href="#i-log-out"/></svg>
+          <span>Sign out</span>
+        </button>
       </div>
     </header>
 

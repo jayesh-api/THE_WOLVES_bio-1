@@ -143,6 +143,10 @@
         <button type="button" @click="switchDemoUser('user-arjun')" class="btn btn--soft min-h-[42px] text-small px-2" :class="patientMeta().id === 'arjun' ? 'border-2 border-ink bg-oat' : ''">Arjun</button>
         <button type="button" @click="switchDemoUser('user-sana')" class="btn btn--soft min-h-[42px] text-small px-2" :class="patientMeta().id === 'sana' ? 'border-2 border-ink bg-oat' : ''">Sana</button>
         <button type="button" @click="switchDemoUser('clinician-rao')" class="btn btn--soft min-h-[42px] text-small px-2">Dr. Rao (Clinician)</button>
+        <button type="button" @click="logoutLockApp()" class="btn btn--careful col-span-2 min-h-[42px] text-small px-2">
+          <svg class="w-4 h-4" aria-hidden="true"><use href="#i-log-out"/></svg>
+          <span>Lock &amp; sign out</span>
+        </button>
       </div>
     </div>
 

@@ -195,7 +195,7 @@ def test_voice_assistant_endpoint_and_gemini_stub(clean_app_env, db_session) -> 
 
 
 def test_voice_audio_gemini_endpoints_and_mascot_render(clean_app_env, db_session, monkeypatch) -> None:
-    from app.api.extras_routes import process_voice_audio
+    from app.api.extras_routes import answer_app_assistant, process_voice_audio
 
     class FakeAudioGemini:
         def generate_with_audio(self, prompt: str, audio_bytes: bytes, mime_type: str = "audio/webm") -> str:
@@ -228,6 +228,25 @@ def test_voice_audio_gemini_endpoints_and_mascot_render(clean_app_env, db_sessio
     assert ask["suggested_action"] == "medications"
     assert "Calcium" in ask["reply"]
 
+    # Free conversational answer + history preservation (even if Gemini replies as plain text)
+    class FreePlainGemini:
+        def generate(self, prompt: str) -> str:
+            assert "What helps knee stiffness in the morning?" in prompt
+            assert "BE FREE & NON-REPETITIVE" in prompt
+            return "Warm gentle ankle pumps before standing can ease early morning stiffness."
+
+    free_res = answer_app_assistant(
+        db_session,
+        patient_id="arjun",
+        question="Can you suggest anything extra?",
+        language="en",
+        history=[{"role": "user", "text": "What helps knee stiffness in the morning?"}],
+        mode="search",
+        llm_client=FreePlainGemini(),
+    )
+    assert free_res["source"] == "llm"
+    assert "ankle pumps" in free_res["reply"]
+
     app = create_app()
     with TestClient(app) as client:
         _switch(client, "user-arjun")
@@ -235,7 +254,11 @@ def test_voice_audio_gemini_endpoints_and_mascot_render(clean_app_env, db_sessio
         m_html = client.get("/medications").text
         s_html = client.get("/shop").text
         for html in (p_html, m_html, s_html):
-            assert "ai-fab-char" in html
+            assert "rejoy-ai-fab" not in html
+            assert "rejoy-ai-bar" in html
+            assert 'href="#i-mic"' in html
+            assert 'href="#i-waveform"' in html
+            assert 'href="#i-search"' in html
             assert "siri-orb-wrap" in html
             assert "data-rejoy-eyes" in html
             assert "notif-drawer-title" in html
@@ -336,6 +359,84 @@ def test_pwa_standalone_manifest_sw_and_icons(clean_app_env) -> None:
         assert "javascript" in sw_res.headers["content-type"]
         assert sw_res.headers.get("service-worker-allowed") == "/"
         assert "addEventListener('fetch'" in sw_res.text
+
+
+def test_password_gate_hashes_no_leak_and_lockout(clean_app_env, monkeypatch) -> None:
+    from app.auth import hash_secret
+
+    secret_user = "rejoy_owner_981"
+    secret_pass = "K9#mP4vR!2xQ7z"
+    u_hash = hash_secret(secret_user)
+    p_hash = hash_secret(secret_pass)
+    assert secret_user not in u_hash
+    assert secret_pass not in p_hash
+
+    monkeypatch.setenv("APP_LOGIN_USERNAME_HASH", u_hash)
+    monkeypatch.setenv("APP_LOGIN_PASSWORD_HASH", p_hash)
+
+    app = create_app()
+    with TestClient(app) as client:
+        # Locked "/" shows Sign-In form, NEVER discloses credentials, hashes, or account names
+        home = client.get("/")
+        assert home.status_code == 200
+        assert "Enter credentials" in home.text
+        assert secret_user not in home.text
+        assert secret_pass not in home.text
+        assert u_hash not in home.text
+        assert p_hash not in home.text
+        assert "user-meera" not in home.text
+        assert "Dr. Rao" not in home.text
+
+        # Unauthenticated switch/users/data routes are strictly rejected
+        assert client.get("/api/auth/users").status_code == 401
+        assert client.post("/api/auth/switch", json={"user_id": "user-arjun"}).status_code == 401
+        assert client.get("/api/patients/arjun/week").status_code == 401
+        assert client.get("/patient", follow_redirects=False).status_code == 302
+        assert client.get("/clinician", follow_redirects=False).status_code == 302
+
+        # Wrong username or wrong password gets generic 401 error
+        bad1 = client.post("/api/auth/login", json={"username": "wrong", "password": secret_pass})
+        assert bad1.status_code == 401
+        bad2 = client.post("/api/auth/login", json={"username": secret_user, "password": "wrong"})
+        assert bad2.status_code == 401
+        assert bad1.json()["detail"] == bad2.json()["detail"]
+
+        # Valid login unlocks account chooser and session switching
+        ok = client.post("/api/auth/login", json={"username": secret_user, "password": secret_pass})
+        assert ok.status_code == 200
+        assert client.get("/api/auth/users").status_code == 200
+        home_unlocked = client.get("/")
+        assert "Lock &amp; sign out" in home_unlocked.text
+        assert "Arjun" in home_unlocked.text
+
+        sw = client.post("/api/auth/switch", json={"user_id": "user-arjun"})
+        assert sw.status_code == 200
+        assert client.get("/api/patients/arjun/week").status_code == 200
+
+        # Logout locks everything again
+        out = client.post("/api/auth/logout")
+        assert out.status_code == 200
+        assert client.get("/api/auth/users").status_code == 401
+        assert client.get("/api/patients/arjun/week").status_code == 401
+        assert client.post("/api/auth/switch", json={"user_id": "user-arjun"}).status_code == 401
+
+        # Brute-force protection locks out after 6 failed tries
+        for _ in range(6):
+            r = client.post("/api/auth/login", json={"username": secret_user, "password": "bad"})
+            assert r.status_code == 401
+        locked_out = client.post("/api/auth/login", json={"username": secret_user, "password": secret_pass})
+        assert locked_out.status_code == 429
+
+
+def test_vercel_without_credentials_fails_closed(clean_app_env, monkeypatch) -> None:
+    monkeypatch.setenv("VERCEL", "1")
+    app = create_app()
+    with TestClient(app) as client:
+        assert client.get("/api/auth/users").status_code == 401
+        assert client.post("/api/auth/switch", json={"user_id": "user-arjun"}).status_code == 401
+        login_res = client.post("/api/auth/login", json={"username": "anything", "password": "any"})
+        assert login_res.status_code == 503
+
 
 
 
