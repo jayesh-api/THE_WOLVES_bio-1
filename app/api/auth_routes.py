@@ -86,9 +86,8 @@ def login_with_password(body: LoginRequest, request: Request, response: Response
     return {"ok": True, "redirect": "/"}
 
 
-@router.get("/users")
+@router.get("/users", dependencies=[Depends(require_login_gate)])
 def list_demo_users(
-    _: None = Depends(require_login_gate),
     db: Session = Depends(get_db),
 ) -> dict:
     users = db.scalars(select(User).order_by(User.role.desc(), User.display_name)).all()
@@ -105,12 +104,11 @@ def list_demo_users(
     }
 
 
-@router.post("/switch")
+@router.post("/switch", dependencies=[Depends(require_login_gate)])
 def switch_user(
     body: SwitchUserRequest,
     request: Request,
     response: Response,
-    _: None = Depends(require_login_gate),
     db: Session = Depends(get_db),
 ) -> dict:
     user = db.get(User, body.user_id)
