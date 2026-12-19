@@ -19,7 +19,9 @@ def sim_now():
 
 
 @pytest.fixture
-def db_session(tmp_path) -> Session:
+def db_session(tmp_path, monkeypatch) -> Session:
+    monkeypatch.delenv("GEMINI_API_KEY", raising=False)
+    monkeypatch.delenv("OLOSTEP_API_KEY", raising=False)
     db_file = tmp_path / "test_rehabtrack.db"
     engine = build_engine(f"sqlite:///{db_file}")
     init_db(engine)
@@ -34,7 +36,9 @@ def db_session(tmp_path) -> Session:
 
 
 @pytest.fixture
-def make_fresh_db(tmp_path):
+def make_fresh_db(tmp_path, monkeypatch):
+    monkeypatch.delenv("GEMINI_API_KEY", raising=False)
+    monkeypatch.delenv("OLOSTEP_API_KEY", raising=False)
     counter = 0
     created: list[tuple[Session, object]] = []
 

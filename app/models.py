@@ -220,3 +220,28 @@ class SessionRecord(Base):
     equipment_used: Mapped[str | None] = mapped_column(String(128), nullable=True)
     equipment_deviation: Mapped[bool] = mapped_column(Boolean, nullable=False, default=False)
     evidence_ids_json: Mapped[str] = mapped_column(Text, nullable=False, default="[]")
+
+
+class MedicationItem(Base):
+    __tablename__ = "medication_items"
+
+    id: Mapped[int] = mapped_column(Integer, primary_key=True, autoincrement=True)
+    patient_id: Mapped[str] = mapped_column(String(64), ForeignKey("patients.id"), nullable=False, index=True)
+    name: Mapped[str] = mapped_column(String(160), nullable=False)
+    dosage: Mapped[str] = mapped_column(String(128), nullable=False, default="")
+    slot: Mapped[str] = mapped_column(String(32), nullable=False, default="morning")  # morning | afternoon | evening
+    schedule_time: Mapped[str] = mapped_column(String(16), nullable=False, default="08:00")
+    instructions: Mapped[str] = mapped_column(Text, nullable=False, default="")
+    active: Mapped[bool] = mapped_column(Boolean, nullable=False, default=True)
+
+
+class MedicationLog(Base):
+    __tablename__ = "medication_logs"
+
+    id: Mapped[int] = mapped_column(Integer, primary_key=True, autoincrement=True)
+    medication_id: Mapped[int] = mapped_column(Integer, ForeignKey("medication_items.id"), nullable=False, index=True)
+    patient_id: Mapped[str] = mapped_column(String(64), ForeignKey("patients.id"), nullable=False, index=True)
+    scheduled_date: Mapped[str] = mapped_column(String(16), nullable=False, index=True)
+    status: Mapped[str] = mapped_column(String(16), nullable=False)  # taken | missed
+    logged_at: Mapped[str] = mapped_column(String(64), nullable=False)
+    note: Mapped[str] = mapped_column(Text, nullable=False, default="")

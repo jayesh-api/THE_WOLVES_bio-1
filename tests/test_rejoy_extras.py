@@ -1,0 +1,251 @@
+from __future__ import annotations
+
+from fastapi.testclient import TestClient
+
+from app.core.interpreter import interpret_report_rules
+from app.main import create_app
+
+
+def _switch(client: TestClient, user_id: str) -> None:
+    res = client.post("/api/auth/switch", json={"user_id": user_id})
+    assert res.status_code == 200
+
+
+def test_multilingual_settings_and_hindi_marathi_rules(clean_app_env, sim_now) -> None:
+    app = create_app()
+    with TestClient(app) as client:
+        _switch(client, "user-arjun")
+        r = client.post("/api/patients/arjun/settings", json={"language": "hi"})
+        assert r.status_code == 200
+        assert r.json()["language"] == "hi"
+
+        wk = client.get("/api/patients/arjun/week")
+        assert wk.status_code == 200
+        assert wk.json()["preferences"]["language"] == "hi"
+
+        r2 = client.post("/api/patients/arjun/settings", json={"language": "mr"})
+        assert r2.status_code == 200
+        assert r2.json()["language"] == "mr"
+
+    ext_hi = interpret_report_rules(
+        text="मैंने आधा ही किया क्योंकि घुटने में दर्द था",
+        target_reps=10,
+        scheduled_date="2026-12-23",
+        now=sim_now,
+    )
+    assert ext_hi.discomfort is True
+    assert ext_hi.completion == "partial"
+
+    ext_mr = interpret_report_rules(
+        text="आज व्यायाम पूर्ण केले, काही दुखणे नाही",
+        target_reps=10,
+        scheduled_date="2026-12-23",
+        now=sim_now,
+    )
+    assert ext_mr.completion == "full"
+
+
+def test_shop_catalog_and_patient_bag_permissions(clean_app_env) -> None:
+    app = create_app()
+    with TestClient(app) as client:
+        cat = client.get("/api/shop/catalog")
+        assert cat.status_code == 200
+        ids = {item["id"] for item in cat.json()["items"]}
+        assert "fitbit-charge-6" in ids
+        assert "fitbit-inspire-3" in ids
+
+        _switch(client, "user-arjun")
+        assert client.get("/api/patients/meera/shop/bag").status_code == 403
+
+        add_res = client.post("/api/patients/arjun/shop/bag", json={"item_id": "fitbit-charge-6", "delta": 1})
+        assert add_res.status_code == 200
+        assert add_res.json()["total_qty"] == 1
+        assert add_res.json()["total_inr"] == 14999
+
+        chk = client.post("/api/patients/arjun/shop/checkout")
+        assert chk.status_code == 200
+        assert chk.json()["total_qty"] == 0
+
+        page = client.get("/shop")
+        assert page.status_code == 200
+        assert "Fitbit Charge 6" in page.text
+
+
+def test_medications_taken_and_missed_tracking(clean_app_env) -> None:
+    app = create_app()
+    with TestClient(app) as client:
+        _switch(client, "user-arjun")
+        initial = client.get("/api/patients/arjun/medications")
+        assert initial.status_code == 200
+        data = initial.json()
+        assert data["summary"]["taken"] >= 1
+        assert data["summary"]["missed"] >= 1
+
+        pending = [m for m in data["medications"] if m["today_status"] == "pending"]
+        assert len(pending) >= 1
+        med_id = pending[0]["id"]
+
+        mark_taken = client.post(
+            f"/api/patients/arjun/medications/{med_id}/log",
+            json={"status": "taken", "note": "With water"},
+        )
+        assert mark_taken.status_code == 200
+        updated = mark_taken.json()
+        row = next(m for m in updated["medications"] if m["id"] == med_id)
+        assert row["today_status"] == "taken"
+
+        custom = client.post(
+            "/api/patients/arjun/medications",
+            json={
+                "name": "Vitamin B12",
+                "dosage": "1 capsule",
+                "slot": "morning",
+                "schedule_time": "09:00",
+                "instructions": "After breakfast",
+            },
+        )
+        assert custom.status_code == 200
+        assert any(m["name"] == "Vitamin B12" for m in custom.json()["medications"])
+
+        page = client.get("/medications")
+        assert page.status_code == 200
+        assert "Medication Reminder" in page.text
+
+
+def test_notifications_missed_session_and_safety_guard(clean_app_env) -> None:
+    app = create_app()
+    with TestClient(app) as client:
+        # Sana Tue has no record -> sweep creates clarification ("forgot to log")
+        _switch(client, "user-sana")
+        sweep = client.post("/api/sim/sweep", json={"patient_id": "sana"})
+        assert sweep.status_code == 200
+
+        notif_res = client.get("/api/patients/sana/notifications")
+        assert notif_res.status_code == 200
+        sana_notifs = notif_res.json()["notifications"]
+        assert any(n["category"] == "session" and n["kind"] == "forgot_to_log" for n in sana_notifs)
+
+        first_session_id = next(n["id"] for n in sana_notifs if n["category"] == "session")
+        dis = client.post("/api/patients/sana/notifications/dismiss", json={"notification_id": first_session_id})
+        assert dis.status_code == 200
+        assert all(n["id"] != first_session_id for n in dis.json()["notifications"])
+
+        # Meera Tue discomfort -> ZERO session reminder notifications for meera-2026-12-22
+        client.post("/api/sim/meera-step2")
+        _switch(client, "user-meera")
+        meera_notifs = client.get("/api/patients/meera/notifications").json()["notifications"]
+        assert all(n.get("planned_session_id") != "meera-2026-12-22" for n in meera_notifs)
+
+        p_html = client.get("/patient")
+        assert p_html.status_code == 200
+        assert "rejoy-i18n.js" in p_html.text
+        assert "rejoyVoiceAssistant" in p_html.text
+
+
+def test_voice_assistant_endpoint_and_gemini_stub(clean_app_env, db_session) -> None:
+    from app.api.extras_routes import answer_app_assistant
+
+    class FakeVoiceLLM:
+        def generate(self, prompt: str) -> str:
+            assert "Fitbit Charge 6" in prompt
+            assert "Vitamin D3" in prompt
+            return '{"reply": "You took Vitamin D3 and missed Calcium today. You can browse Fitbit Charge 6 in Shop.", "suggested_action": "medications"}'
+
+    res_llm = answer_app_assistant(
+        db_session,
+        patient_id="arjun",
+        question="Which meds did I take and is Fitbit available?",
+        language="en",
+        llm_client=FakeVoiceLLM(),
+    )
+    assert res_llm["source"] == "llm"
+    assert res_llm["suggested_action"] == "medications"
+    assert "Vitamin D3" in res_llm["reply"]
+
+    app = create_app()
+    with TestClient(app) as client:
+        _switch(client, "user-arjun")
+        assert (
+            client.post("/api/patients/meera/assistant", json={"question": "Hello", "language": "en"}).status_code
+            == 403
+        )
+
+        r_en = client.post(
+            "/api/patients/arjun/assistant",
+            json={"question": "Which medicines did I miss?", "language": "en"},
+        )
+        assert r_en.status_code == 200
+        assert r_en.json()["suggested_action"] == "medications"
+        assert "Calcium" in r_en.json()["reply"]
+
+        r_hi = client.post(
+            "/api/patients/arjun/assistant",
+            json={"question": "शॉप में क्या है?", "language": "hi"},
+        )
+        assert r_hi.status_code == 200
+        assert r_hi.json()["language"] == "hi"
+        assert r_hi.json()["suggested_action"] == "shop"
+
+        r_rf = client.post(
+            "/api/patients/arjun/assistant",
+            json={"question": "I have chest pain right now", "language": "mr"},
+        )
+        assert r_rf.status_code == 200
+        assert "थांबवा" in r_rf.json()["reply"] or "डॉ. राव" in r_rf.json()["reply"]
+
+
+def test_voice_audio_gemini_endpoints_and_mascot_render(clean_app_env, db_session, monkeypatch) -> None:
+    from app.api.extras_routes import process_voice_audio
+
+    class FakeAudioGemini:
+        def generate_with_audio(self, prompt: str, audio_bytes: bytes, mime_type: str = "audio/webm") -> str:
+            assert len(audio_bytes) > 0
+            assert "audio/webm" in mime_type
+            if "Transcribe" in prompt:
+                return '{"transcript": "आज मैंने एक्सरसाइज पूरी की"}'
+            return '{"transcript": "What meds did I miss?", "reply": "You missed Calcium + Magnesium today.", "suggested_action": "medications"}'
+
+    tr = process_voice_audio(
+        db_session,
+        patient_id="arjun",
+        audio_bytes=b"FAKEWEBMBYTES",
+        mime_type="audio/webm;codecs=opus",
+        language="hi",
+        mode="transcribe",
+        llm_client=FakeAudioGemini(),
+    )
+    assert tr["transcript"] == "आज मैंने एक्सरसाइज पूरी की"
+
+    ask = process_voice_audio(
+        db_session,
+        patient_id="arjun",
+        audio_bytes=b"FAKEWEBMBYTES",
+        mime_type="audio/webm",
+        language="en",
+        mode="ask",
+        llm_client=FakeAudioGemini(),
+    )
+    assert ask["suggested_action"] == "medications"
+    assert "Calcium" in ask["reply"]
+
+    app = create_app()
+    with TestClient(app) as client:
+        _switch(client, "user-arjun")
+        p_html = client.get("/patient").text
+        assert "ai-fab-char" in p_html
+        assert "data-rejoy-eyes" in p_html
+
+
+def test_vercel_entrypoint_and_serverless_sqlite_path(monkeypatch) -> None:
+    from app.config import Settings
+
+    monkeypatch.delenv("DATABASE_URL", raising=False)
+    monkeypatch.setenv("VERCEL", "1")
+    assert Settings().database_url == "sqlite:////tmp/rehabtrack.db"
+
+    import api.index as vercel_entry
+
+    assert vercel_entry.app.title == "Rejoy"
+
+
+

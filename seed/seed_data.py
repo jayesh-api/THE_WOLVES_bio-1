@@ -14,6 +14,8 @@ from app.models import (
     ClinicianNote,
     DecisionReport,
     Flag,
+    MedicationItem,
+    MedicationLog,
     Message,
     Patient,
     PatientReport,
@@ -80,6 +82,71 @@ def _add_seeded_event(
             source=source,
         )
     )
+
+
+DEFAULT_MEDICATIONS = [
+    ("Vitamin D3 1000 IU", "1 tablet", "morning", "08:00", "Take with breakfast"),
+    ("Calcium + Magnesium", "1 tablet", "afternoon", "13:00", "Take after lunch"),
+    ("Omega-3 Capsule", "1 softgel", "evening", "20:00", "Take after dinner"),
+    ("Topical Recovery Gel", "Thin layer", "evening", "21:00", "Apply externally as prescribed"),
+]
+
+
+def ensure_medications_seeded(db: Session, patient_id: str | None = None) -> None:
+    """Idempotently seed default demo medications & initial today logs if missing."""
+    target_ids = [patient_id] if patient_id else [p_id for _, p_id, _, _ in SEED_PATIENTS]
+    now = parse_dt(DEFAULT_SIM_NOW)
+    today_str = now.date().isoformat()
+    created_any = False
+
+    for pid in target_ids:
+        existing_count = db.scalar(
+            select(func.count()).select_from(MedicationItem).where(MedicationItem.patient_id == pid)
+        )
+        if existing_count and existing_count > 0:
+            continue
+
+        items: list[MedicationItem] = []
+        for name, dosage, slot, sched_time, instr in DEFAULT_MEDICATIONS:
+            item = MedicationItem(
+                patient_id=pid,
+                name=name,
+                dosage=dosage,
+                slot=slot,
+                schedule_time=sched_time,
+                instructions=instr,
+                active=True,
+            )
+            db.add(item)
+            items.append(item)
+        db.flush()
+
+        # Seed realistic "taken" & "missed" entries for immediate clarity on first open
+        if len(items) >= 2:
+            db.add(
+                MedicationLog(
+                    medication_id=items[0].id,
+                    patient_id=pid,
+                    scheduled_date=today_str,
+                    status="taken",
+                    logged_at=f"{today_str}T08:15:00+05:30",
+                    note="Taken on schedule",
+                )
+            )
+            db.add(
+                MedicationLog(
+                    medication_id=items[1].id,
+                    patient_id=pid,
+                    scheduled_date=today_str,
+                    status="missed",
+                    logged_at=f"{today_str}T14:00:00+05:30",
+                    note="Did not take after lunch",
+                )
+            )
+        created_any = True
+
+    if created_any:
+        db.commit()
 
 
 def ensure_seeded(db: Session) -> bool:
@@ -156,12 +223,15 @@ def ensure_seeded(db: Session) -> bool:
         reconcile_week(patient_id, now, db)
 
     db.commit()
+    ensure_medications_seeded(db)
     return True
 
 
 def reset_demo_data(db: Session) -> None:
     """Reset all demo tables to the initial seed state while preserving reference_snapshots."""
     for model in (
+        MedicationLog,
+        MedicationItem,
         SessionRecord,
         DecisionReport,
         ClinicianNote,
@@ -180,6 +250,8 @@ def reset_demo_data(db: Session) -> None:
         db.execute(delete(model))
 
     db.execute(delete(Setting).where(Setting.key.like("patient_layout:%")))
+    db.execute(delete(Setting).where(Setting.key.like("patient_language:%")))
+    db.execute(delete(Setting).where(Setting.key.like("notif_dismissed:%")))
     set_sim_now(db, DEFAULT_SIM_NOW)
     db.commit()
     ensure_seeded(db)

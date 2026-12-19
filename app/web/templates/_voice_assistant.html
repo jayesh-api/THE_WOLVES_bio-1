@@ -1,0 +1,355 @@
+{% from "_macros.html" import ai_companion %}
+<!-- Reusable Gemini AI Voice Assistant Widget -->
+<div
+  x-data="rejoyVoiceAssistant('{{ initial.patient.id }}', '{{ initial.preferences.language }}', {{ 'true' if demo_mode else 'false' }})"
+  x-init="init()"
+  class="fixed bottom-20 md:bottom-5 right-4 z-40"
+>
+  <!-- Floating Rejoy Mascot Emoji AI Launcher -->
+  <button
+    x-show="!open"
+    type="button"
+    @click="open = true"
+    class="group flex flex-col items-center gap-1 focus-visible:outline-sky-ink"
+    aria-label="Open Rejoy Gemini Voice Assistant"
+  >
+    <span class="block transition-transform group-hover:scale-105">
+      {{ ai_companion(74, "ai-fab-char", -4) }}
+    </span>
+    <span class="px-3 py-1 rounded-full bg-ink text-oat on-ink shadow-pop border-2 border-ink text-[12px] font-semibold inline-flex items-center gap-1.5 -mt-2">
+      <svg class="w-3.5 h-3.5 text-sun" aria-hidden="true"><use href="#i-mic"/></svg>
+      <span x-text="uiLabel('launcher')"></span>
+    </span>
+  </button>
+
+  <!-- Assistant Panel -->
+  <section
+    x-show="open"
+    x-cloak
+    @keydown.escape.window="open = false"
+    role="dialog"
+    aria-label="Rejoy Gemini Voice Assistant"
+    class="w-[calc(100vw-32px)] max-w-[390px] bg-oat border-2 border-ink rounded-xl shadow-pop overflow-hidden flex flex-col max-h-[75vh] anim-slide"
+  >
+    <!-- Header -->
+    <div class="bg-ink text-oat on-ink px-4 py-3 flex items-center justify-between gap-2">
+      <div class="flex items-center gap-2 min-w-0">
+        <span class="flex-none -my-1">
+          {{ ai_companion(44, "ai-hdr-char", 0) }}
+        </span>
+        <div class="min-w-0">
+          <h2 class="font-display font-semibold text-small leading-tight truncate" x-text="uiLabel('title')"></h2>
+          <p class="text-[11px] text-oat/80 truncate" x-text="`${langTag()} · Gemini AI`"></p>
+        </div>
+      </div>
+
+      <div class="flex items-center gap-1.5 flex-none">
+        <button
+          type="button"
+          @click="autoSpeak = !autoSpeak"
+          class="px-2.5 py-1 rounded-full text-[11px] font-semibold border border-oat/30 transition-colors"
+          :class="autoSpeak ? 'bg-evergreen text-oat' : 'bg-transparent text-oat/70'"
+          :title="uiLabel('auto_speak')"
+        >
+          <span x-text="autoSpeak ? '🔊 Auto' : '🔇 Muted'"></span>
+        </button>
+        <button type="button" @click="open = false; stopSpeaking()" aria-label="Close voice assistant" class="w-8 h-8 rounded-full bg-oat/15 flex items-center justify-center text-oat hover:bg-oat/25">
+          <svg class="w-4 h-4" aria-hidden="true"><use href="#i-x"/></svg>
+        </button>
+      </div>
+    </div>
+
+    <!-- Transcript -->
+    <div class="p-3.5 space-y-3 overflow-y-auto flex-1 bg-oat" x-ref="chatScroll">
+      <div class="bg-white rounded-lg p-3 border border-mist text-small text-ink space-y-2">
+        <p x-text="uiLabel('welcome')"></p>
+        <div class="flex flex-wrap gap-1.5">
+          <template x-for="chip in suggestionChips()" :key="chip">
+            <button
+              type="button"
+              @click="askText(chip)"
+              class="px-2.5 py-1 rounded-full bg-oat border border-mist hover:border-ink text-caption font-medium text-ink text-left"
+              x-text="chip"
+            ></button>
+          </template>
+        </div>
+      </div>
+
+      <template x-for="(msg, idx) in messages" :key="idx">
+        <div class="flex flex-col" :class="msg.role === 'user' ? 'items-end' : 'items-start'">
+          <div
+            class="max-w-[88%] rounded-lg px-3.5 py-2.5 text-small space-y-2"
+            :class="msg.role === 'user' ? 'bg-ink text-oat on-ink' : 'bg-white border border-mist text-ink'"
+          >
+            <p class="whitespace-pre-wrap" x-text="msg.text"></p>
+            <div x-show="msg.role === 'ai'" class="flex flex-wrap items-center justify-between gap-2 pt-1 border-t border-mist/70">
+              <div class="flex items-center gap-2">
+                <button type="button" @click="speak(msg.text)" class="text-caption font-semibold text-evergreen inline-flex items-center gap-1 hover:underline">
+                  <svg class="w-3.5 h-3.5" aria-hidden="true"><use href="#i-volume"/></svg>
+                  <span x-text="uiLabel('listen')"></span>
+                </button>
+                <span x-show="msg.source" class="text-[10px] uppercase tracking-wide text-slate" x-text="msg.source"></span>
+              </div>
+              <button
+                x-show="msg.action && msg.action !== 'none'"
+                type="button"
+                @click="triggerAction(msg.action)"
+                class="text-caption font-semibold text-sky-ink hover:underline"
+                x-text="actionLabel(msg.action)"
+              ></button>
+            </div>
+          </div>
+        </div>
+      </template>
+
+      <div x-show="busy" class="flex items-center gap-2 text-caption text-slate px-1">
+        <span class="w-2 h-2 rounded-full bg-evergreen animate-ping"></span>
+        <span x-text="uiLabel('thinking')"></span>
+      </div>
+    </div>
+
+    <!-- Input Bar (Voice + Text) -->
+    <form @submit.prevent="submitDraft()" class="p-3 bg-white border-t-2 border-mist space-y-2">
+      <p x-show="voiceErr" x-cloak class="text-caption text-coral-ink" x-text="voiceErr"></p>
+      <div class="flex items-center gap-2">
+        <button
+          type="button"
+          @click="toggleMic()"
+          class="w-11 h-11 rounded-full flex items-center justify-center flex-none border-2 transition-colors"
+          :class="listening ? 'bg-coral text-white border-coral animate-pulse' : 'bg-leaf-soft text-leaf-ink border-leaf hover:bg-evergreen hover:text-oat'"
+          :aria-label="listening ? 'Stop voice input' : 'Speak question'"
+        >
+          <svg class="w-5 h-5" aria-hidden="true"><use href="#i-mic"/></svg>
+        </button>
+
+        <input
+          type="text"
+          x-model="draft"
+          :placeholder="listening ? uiLabel('listening') : uiLabel('placeholder')"
+          class="field-input min-h-[44px] py-2 text-small flex-1 min-w-0"
+        >
+
+        <button
+          type="submit"
+          :disabled="!draft.trim() || busy"
+          class="btn btn--primary min-h-[44px] px-3.5 text-caption flex-none"
+        >
+          <span x-text="uiLabel('send')"></span>
+        </button>
+      </div>
+    </form>
+  </section>
+</div>
+
+<script>
+  function rejoyVoiceAssistant(patientId, initialLang, demoMode) {
+    return {
+      patientId,
+      lang: (window.rejoyGetSavedLang && window.rejoyGetSavedLang(initialLang)) || 'en',
+      demoMode,
+      open: false,
+      autoSpeak: true,
+      listening: false,
+      rec: null,
+      voiceErr: '',
+      busy: false,
+      draft: '',
+      messages: [],
+      init() {
+        window.addEventListener('rejoy-lang-changed', (ev) => {
+          if (ev && ev.detail) this.lang = ev.detail;
+        });
+      },
+      langTag() {
+        return { en: 'English', hi: 'हिन्दी (Hindi)', mr: 'मराठी (Marathi)' }[this.lang] || 'English';
+      },
+      uiLabel(key) {
+        const copy = {
+          en: {
+            launcher: 'Ask Rejoy AI',
+            title: 'Rejoy Voice Assistant',
+            auto_speak: 'Auto-speak replies',
+            welcome: 'Ask anything by voice or text about your week, missed logs, medicines, Fitbit shop, or how Rejoy works.',
+            listen: 'Listen',
+            thinking: 'Thinking…',
+            listening: 'Recording… tap mic to send',
+            placeholder: 'Ask anything about Rejoy…',
+            send: 'Ask'
+          },
+          hi: {
+            launcher: 'Rejoy AI से पूछें',
+            title: 'Rejoy वॉइस असिस्टेंट',
+            auto_speak: 'जवाब अपने आप सुनें',
+            welcome: 'आवाज़ या लिखकर अपने सप्ताह, छूटे हुए सत्र, दवाइयों, Fitbit शॉप या ऐप के बारे में कुछ भी पूछें।',
+            listen: 'सुनें',
+            thinking: 'सोच रहा हूँ…',
+            listening: 'रिकॉर्ड हो रहा है… भेजने के लिए माइक दबाएँ',
+            placeholder: 'Rejoy के बारे में पूछें…',
+            send: 'पूछें'
+          },
+          mr: {
+            launcher: 'Rejoy AI ला विचारा',
+            title: 'Rejoy व्हॉइस असिस्टंट',
+            auto_speak: 'उत्तर आपोआप ऐका',
+            welcome: 'आवाजात किंवा टाइप करून तुमचा आठवडा, चुकलेली सत्रे, औषधे, Fitbit शॉप किंवा अ‍ॅपबद्दल काहीही विचारा.',
+            listen: 'ऐका',
+            thinking: 'विचार करत आहे…',
+            listening: 'रेकॉर्ड सुरू आहे… पाठवण्यासाठी माइक दाबा',
+            placeholder: 'Rejoy बद्दल विचारा…',
+            send: 'विचारा'
+          }
+        };
+        const d = copy[this.lang] || copy.en;
+        return d[key] || copy.en[key] || key;
+      },
+      suggestionChips() {
+        if (this.lang === 'hi') {
+          return ['मेरा यह सप्ताह कैसा चल रहा है?', 'मैंने कौन-सी दवाइयाँ छोड़ी हैं?', 'क्या कोई सत्र लॉग करना छूटा है?', 'शॉप में Fitbit दिखाएँ'];
+        }
+        if (this.lang === 'mr') {
+          return ['माझा हा आठवडा कसा सुरू आहे?', 'मी कोणती औषधे घेतली नाहीत?', 'माझे कोणते सत्र चुकले आहे का?', 'शॉपमधील Fitbit बद्दल सांगा'];
+        }
+        return ['How is my week going?', 'Which medicines did I miss?', 'Did I miss any workout session?', 'Tell me about Fitbit in the shop'];
+      },
+      actionLabel(action) {
+        const map = {
+          log: { en: 'Open Log →', hi: 'लॉग खोलें →', mr: 'नोंद उघडा →' },
+          medications: { en: 'Open Medications →', hi: 'दवाइयाँ खोलें →', mr: 'औषधे उघडा →' },
+          shop: { en: 'Open Shop →', hi: 'शॉप खोलें →', mr: 'शॉप उघडा →' },
+          notifications: { en: 'Open Alerts →', hi: 'अलर्ट खोलें →', mr: 'सूचना उघडा →' }
+        };
+        return (map[action] && (map[action][this.lang] || map[action].en)) || '';
+      },
+      triggerAction(action) {
+        const suffix = this.demoMode ? '' : '?demo=0';
+        if (action === 'medications') {
+          window.location.href = `/medications${suffix}`;
+          return;
+        }
+        if (action === 'shop') {
+          window.location.href = `/shop${suffix}`;
+          return;
+        }
+        if (window.location.pathname !== '/patient') {
+          window.location.href = `/patient${suffix}`;
+          return;
+        }
+        window.dispatchEvent(new CustomEvent('rejoy-assistant-action', { detail: action }));
+        this.open = false;
+      },
+      speak(text) {
+        window.RejoyVoice && window.RejoyVoice.speak(text, this.lang);
+      },
+      stopSpeaking() {
+        window.RejoyVoice && window.RejoyVoice.stopSpeaking();
+      },
+      toggleMic() {
+        this.voiceErr = '';
+        if (this.listening && this.rec) {
+          this.rec.stop();
+          this.listening = false;
+          return;
+        }
+        if (!window.RejoyVoice || !window.RejoyVoice.isSttSupported()) {
+          this.voiceErr = window.RejoyVoice
+            ? window.RejoyVoice.describeMicError('unsupported', this.lang)
+            : 'Voice input unsupported in this browser.';
+          return;
+        }
+        this.listening = true;
+        this.rec = window.RejoyVoice.listen({
+          lang: this.lang,
+          onResult: (transcript) => {
+            this.draft = transcript;
+            this.listening = false;
+            this.askText(transcript);
+          },
+          onAudioBlob: async (blob, mime) => {
+            await this.askAudioBlob(blob, mime);
+          },
+          onError: (code) => {
+            this.listening = false;
+            this.voiceErr = window.RejoyVoice.describeMicError(code, this.lang);
+          },
+          onEnd: () => {
+            this.listening = false;
+          }
+        });
+      },
+      async askAudioBlob(blob, mime) {
+        if (this.busy) return;
+        this.busy = true;
+        this.voiceErr = '';
+        const fd = new FormData();
+        fd.append('audio', blob, 'voice.webm');
+        fd.append('language', this.lang);
+        try {
+          const res = await fetch(`/api/patients/${this.patientId}/voice/ask`, {
+            method: 'POST',
+            body: fd
+          });
+          const data = await res.json();
+          if (!res.ok) {
+            this.voiceErr = data.detail || 'Could not process voice audio.';
+            return;
+          }
+          this.messages.push({ role: 'user', text: data.transcript || '🎤 Voice message' });
+          this.messages.push({
+            role: 'ai',
+            text: data.reply || '',
+            source: data.source || 'llm',
+            action: data.suggested_action || 'none'
+          });
+          if (this.autoSpeak && data.reply) this.speak(data.reply);
+        } catch (e) {
+          this.voiceErr = 'Could not send voice recording to Gemini.';
+        } finally {
+          this.busy = false;
+          this.scrollBottom();
+        }
+      },
+      submitDraft() {
+        const q = this.draft.trim();
+        if (!q) return;
+        this.draft = '';
+        this.askText(q);
+      },
+      async askText(question) {
+        const q = (question || '').trim();
+        if (!q || this.busy) return;
+        this.draft = '';
+        this.voiceErr = '';
+        this.messages.push({ role: 'user', text: q });
+        this.busy = true;
+        this.scrollBottom();
+        try {
+          const res = await fetch(`/api/patients/${this.patientId}/assistant`, {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({ question: q, language: this.lang })
+          });
+          const data = await res.json();
+          const reply = (res.ok && data.reply) ? data.reply : 'Sorry, I could not answer right now.';
+          this.messages.push({
+            role: 'ai',
+            text: reply,
+            source: data.source || '',
+            action: data.suggested_action || 'none'
+          });
+          if (this.autoSpeak) this.speak(reply);
+        } catch (e) {
+          this.messages.push({ role: 'ai', text: 'Could not reach the assistant right now.', action: 'none' });
+        } finally {
+          this.busy = false;
+          this.scrollBottom();
+        }
+      },
+      scrollBottom() {
+        this.$nextTick(() => {
+          const el = this.$refs.chatScroll;
+          if (el) el.scrollTop = el.scrollHeight;
+        });
+      }
+    };
+  }
+</script>

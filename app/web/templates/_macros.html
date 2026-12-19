@@ -138,6 +138,29 @@
 </svg>
 {%- endmacro %}
 
+{% macro ai_companion(size=68, prefix="aicom", tilt=-4) -%}
+<svg data-rejoy-character data-base-tilt="{{ tilt }}" class="cursor-pointer select-none overflow-visible" width="{{ size }}" height="{{ size }}" viewBox="0 0 200 200" aria-hidden="true" focusable="false">
+  <defs><circle id="{{ prefix }}-shape" cx="100" cy="108" r="60"/></defs>
+  <!-- Little golden sparkle antenna matching Rejoy sun dot -->
+  <path d="M100 46V28" stroke="#1F2A44" stroke-width="8" stroke-linecap="round"/>
+  <circle cx="100" cy="22" r="14" fill="#FFC247" stroke="#FFFFFF" stroke-width="6"/>
+  <g>
+    <use href="#{{ prefix }}-shape" fill="#E8EAF1" stroke="#E8EAF1" stroke-width="22" stroke-linejoin="round" transform="translate(3 5)"/>
+    <use href="#{{ prefix }}-shape" fill="#fff" stroke="#fff" stroke-width="22" stroke-linejoin="round"/>
+    <use href="#{{ prefix }}-shape" fill="#9AA3F5"/>
+  </g>
+  <g data-rejoy-eyes data-max-offset="10">
+    <circle cx="81" cy="100" r="7.8" fill="#1F2A44"/>
+    <circle cx="83.5" cy="97.5" r="2.3" fill="#FFF6E9"/>
+    <circle cx="119" cy="100" r="7.8" fill="#1F2A44"/>
+    <circle cx="121.5" cy="97.5" r="2.3" fill="#FFF6E9"/>
+  </g>
+  <g data-rejoy-mouth fill="none" stroke="#1F2A44" stroke-width="7" stroke-linecap="round" stroke-linejoin="round">
+    <path d="M81 121q19 18 38 0"/>
+  </g>
+</svg>
+{%- endmacro %}
+
 {% macro safety_panel(text) -%}
 <section role="alert" class="bg-ink text-oat rounded-xl p-6 flex items-start gap-4 on-ink" tabindex="-1">
   <svg class="w-6 h-6 text-oat flex-none mt-0.5" aria-hidden="true" focusable="false"><use href="#i-triangle-alert"/></svg>

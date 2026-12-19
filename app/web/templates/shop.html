@@ -1,0 +1,271 @@
+{% extends "base.html" %}
+{% from "_macros.html" import brand_lockup, five_dots %}
+
+{% block title %}Rejoy — Shop ({{ initial.patient.name }}){% endblock %}
+
+{% block body %}
+<div x-data="shopApp()" x-init="init()" class="min-h-screen flex flex-col">
+  <main id="main-content" class="flex-1 w-full max-w-[1160px] mx-auto px-4 md:px-6 pt-5 pb-16">
+    <!-- Header -->
+    <header class="flex flex-wrap items-center justify-between gap-3 pb-4 border-b-2 border-mist mb-6">
+      <div class="flex items-center gap-3">
+        <a href="/patient{% if not demo_mode %}?demo=0{% endif %}" class="inline-flex items-center rounded-md" aria-label="rejoy patient home">
+          {{ brand_lockup() }}
+        </a>
+        <nav aria-label="Patient pages" class="flex items-center gap-1.5 bg-white border-2 border-mist rounded-full p-1">
+          <a href="/patient{% if not demo_mode %}?demo=0{% endif %}" class="px-3 py-1.5 rounded-full text-caption font-semibold text-slate hover:text-ink" x-text="t('nav_plan')">Plan</a>
+          <a href="/medications{% if not demo_mode %}?demo=0{% endif %}" class="px-3 py-1.5 rounded-full text-caption font-semibold text-slate hover:text-ink" x-text="t('nav_meds')">Medications</a>
+          <a href="/shop{% if not demo_mode %}?demo=0{% endif %}" class="px-3 py-1.5 rounded-full text-caption font-semibold bg-ink text-oat on-ink" x-text="t('nav_shop')">Shop</a>
+        </nav>
+      </div>
+
+      <div class="flex flex-wrap items-center gap-2">
+        <!-- Language Switcher -->
+        <div class="inline-flex items-center bg-white border-2 border-mist rounded-full p-0.5" role="group" aria-label="Language">
+          <template x-for="opt in langChoices" :key="opt.code">
+            <button
+              type="button"
+              @click="setLang(opt.code)"
+              :aria-pressed="lang === opt.code"
+              class="min-h-[34px] px-2.5 rounded-full text-caption font-semibold transition-colors"
+              :class="lang === opt.code ? 'bg-evergreen text-oat' : 'text-slate hover:text-ink'"
+              x-text="opt.label"
+            ></button>
+          </template>
+        </div>
+
+        <!-- Bag Button -->
+        <button type="button" @click="bagOpen = true" class="btn btn--primary min-h-[40px] px-3.5 text-caption">
+          <svg class="w-4 h-4" aria-hidden="true"><use href="#i-shopping-bag"/></svg>
+          <span x-text="`${t('shop_bag')} (${bag.total_qty || 0})`"></span>
+        </button>
+
+        <a href="/{% if not demo_mode %}?demo=0{% endif %}" class="btn--link text-small" x-text="t('switch_user')">Switch user</a>
+      </div>
+    </header>
+
+    <!-- Title + Search -->
+    <div class="flex flex-col md:flex-row md:items-end justify-between gap-4 mb-6">
+      <div>
+        <div class="inline-flex items-center gap-2 px-3 py-1 rounded-full bg-sky-soft text-sky-ink text-caption font-semibold mb-2">
+          <svg class="w-3.5 h-3.5" aria-hidden="true"><use href="#i-watch"/></svg>
+          <span>Fitbit &amp; Home Rehab Gear</span>
+        </div>
+        <h1 class="text-h1 font-display font-semibold text-ink" x-text="t('shop_title')">Rehab Gear &amp; Trackers</h1>
+        <p class="text-small text-slate mt-1" x-text="t('shop_subtitle')"></p>
+      </div>
+
+      <div class="w-full md:w-72">
+        <input type="search" x-model="query" :placeholder="t('shop_search')" class="field-input min-h-[44px] py-2 text-small">
+      </div>
+    </div>
+
+    <!-- Category Filters -->
+    <div class="flex flex-wrap items-center gap-2 mb-6">
+      <template x-for="cat in categories" :key="cat.key">
+        <button
+          type="button"
+          @click="category = cat.key"
+          class="px-4 py-2 rounded-full text-small font-semibold border-2 transition-colors"
+          :class="category === cat.key ? 'bg-ink text-oat border-ink on-ink' : 'bg-white text-slate border-mist hover:border-ink'"
+          x-text="t(cat.labelKey)"
+        ></button>
+      </template>
+    </div>
+
+    <!-- Catalog Grid -->
+    <section class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-5" aria-label="Rehab shop products">
+      <template x-for="item in filteredCatalog()" :key="item.id">
+        <article class="bg-white rounded-lg p-5 border-2 border-mist flex flex-col justify-between gap-4 hover:border-ink transition-colors">
+          <div class="space-y-3">
+            <div class="flex items-start justify-between gap-2">
+              <div class="w-14 h-14 rounded-lg flex items-center justify-center flex-none" :class="item.tint">
+                <svg class="w-7 h-7" aria-hidden="true"><use :href="`#i-${item.icon}`"/></svg>
+              </div>
+              <span class="px-2.5 py-1 rounded-full bg-oat border border-mist text-caption font-semibold text-ink" x-text="localized(item.badge)"></span>
+            </div>
+
+            <div>
+              <h2 class="font-display font-semibold text-h2 text-ink leading-snug" x-text="localized(item.name)"></h2>
+              <p class="text-small text-slate mt-1" x-text="localized(item.desc)"></p>
+            </div>
+
+            <p class="inline-flex items-center gap-1.5 text-caption font-medium text-evergreen bg-leaf-soft/60 px-2.5 py-1 rounded-full" x-text="localized(item.rehab_fit)"></p>
+          </div>
+
+          <div class="pt-3 border-t border-mist flex items-center justify-between gap-2">
+            <span class="font-display font-semibold text-h2 text-ink tabular-nums" x-text="`₹${item.price_inr.toLocaleString('en-IN')}`"></span>
+            <div class="flex items-center gap-1.5">
+              <button
+                type="button"
+                @click="speakItem(item)"
+                class="w-10 h-10 rounded-full bg-oat flex items-center justify-center text-evergreen hover:bg-leaf-soft"
+                :aria-label="t('read_aloud')"
+              >
+                <svg class="w-4 h-4" aria-hidden="true"><use href="#i-volume"/></svg>
+              </button>
+              <button
+                type="button"
+                @click="updateBag(item.id, 1)"
+                class="btn btn--primary min-h-[40px] px-4 text-small"
+              >
+                <svg class="w-4 h-4" aria-hidden="true"><use href="#i-plus"/></svg>
+                <span x-text="t('shop_add_bag')"></span>
+              </button>
+            </div>
+          </div>
+        </article>
+      </template>
+    </section>
+
+    <footer class="mt-8 pt-4 border-t-2 border-mist flex flex-col items-center gap-3 text-center text-caption text-slate">
+      {{ five_dots() }}
+      <span>Demo rehab gear catalog. Always check with your clinician before changing prescribed tools.</span>
+    </footer>
+  </main>
+
+  <!-- Bag Drawer -->
+  <div x-show="bagOpen" x-cloak @keydown.escape.window="bagOpen = false" class="fixed inset-0 z-50 flex justify-end bg-ink/50 anim-fade" role="dialog" aria-modal="true">
+    <div class="w-full max-w-[420px] bg-oat h-full p-5 flex flex-col justify-between overflow-y-auto" @click.outside="bagOpen = false">
+      <div class="space-y-4">
+        <div class="flex items-center justify-between border-b-2 border-mist pb-3">
+          <h2 class="font-display font-semibold text-h2 text-ink" x-text="`${t('shop_bag')} (${bag.total_qty || 0})`"></h2>
+          <button type="button" @click="bagOpen = false" class="w-10 h-10 rounded-full bg-white flex items-center justify-center">
+            <svg class="w-4 h-4" aria-hidden="true"><use href="#i-x"/></svg>
+          </button>
+        </div>
+
+        <template x-if="!(bag.items || []).length">
+          <p class="bg-white rounded-lg p-4 text-small text-slate" x-text="t('shop_empty_bag')"></p>
+        </template>
+
+        <div class="space-y-3">
+          <template x-for="row in (bag.items || [])" :key="row.item.id">
+            <div class="bg-white rounded-lg p-3.5 border border-mist flex items-center justify-between gap-3">
+              <div class="min-w-0">
+                <p class="text-small font-semibold text-ink truncate" x-text="localized(row.item.name)"></p>
+                <p class="text-caption text-slate tabular-nums" x-text="`₹${row.line_total_inr.toLocaleString('en-IN')}`"></p>
+              </div>
+              <div class="flex items-center gap-2 flex-none">
+                <button type="button" @click="updateBag(row.item.id, -1)" class="w-8 h-8 rounded-full bg-oat flex items-center justify-center">
+                  <svg class="w-3.5 h-3.5" aria-hidden="true"><use href="#i-minus"/></svg>
+                </button>
+                <span class="text-small font-semibold tabular-nums w-5 text-center" x-text="row.qty"></span>
+                <button type="button" @click="updateBag(row.item.id, 1)" class="w-8 h-8 rounded-full bg-oat flex items-center justify-center">
+                  <svg class="w-3.5 h-3.5" aria-hidden="true"><use href="#i-plus"/></svg>
+                </button>
+              </div>
+            </div>
+          </template>
+        </div>
+      </div>
+
+      <div x-show="(bag.items || []).length > 0" class="pt-4 border-t-2 border-mist space-y-3 mt-4">
+        <div class="flex items-center justify-between text-body font-semibold text-ink">
+          <span>Total</span>
+          <span class="tabular-nums" x-text="`₹${(bag.total_inr || 0).toLocaleString('en-IN')}`"></span>
+        </div>
+        <button type="button" @click="checkoutBag()" class="btn btn--primary w-full" x-text="t('shop_checkout')"></button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Toast -->
+  <div x-show="toast" x-cloak role="status" class="fixed bottom-6 left-1/2 -translate-x-1/2 z-50 bg-ink text-oat rounded-lg px-4 py-3 text-small font-medium on-ink">
+    <span x-text="toast"></span>
+  </div>
+</div>
+{% include "_voice_assistant.html" %}
+
+<script id="initial-shop-data" type="application/json">{{ initial_json | tojson }}</script>
+<script>
+  function shopApp() {
+    const initial = JSON.parse(document.getElementById('initial-shop-data').textContent);
+    return {
+      patient: initial.patient,
+      catalog: initial.catalog || [],
+      bag: initial.bag || { items: [], total_qty: 0, total_inr: 0 },
+      lang: (window.rejoyGetSavedLang && window.rejoyGetSavedLang(initial.preferences && initial.preferences.language)) || 'en',
+      langChoices: [
+        { code: 'en', label: 'EN' },
+        { code: 'hi', label: 'हिं' },
+        { code: 'mr', label: 'म' }
+      ],
+      category: 'all',
+      categories: [
+        { key: 'all', labelKey: 'shop_all' },
+        { key: 'wearables', labelKey: 'shop_wearables' },
+        { key: 'strength', labelKey: 'shop_strength' },
+        { key: 'mobility', labelKey: 'shop_mobility' },
+        { key: 'recovery', labelKey: 'shop_recovery' },
+        { key: 'support', labelKey: 'shop_support' }
+      ],
+      query: '',
+      bagOpen: false,
+      toast: '',
+      toastTimer: null,
+      init() {
+        document.documentElement.lang = this.lang;
+      },
+      t(key) {
+        return window.rejoyT ? window.rejoyT(this.lang, key, key) : key;
+      },
+      localized(obj) {
+        if (!obj) return '';
+        if (typeof obj === 'string') return obj;
+        return obj[this.lang] || obj.en || '';
+      },
+      async setLang(code) {
+        this.lang = code;
+        document.documentElement.lang = code;
+        window.dispatchEvent(new CustomEvent('rejoy-lang-changed', { detail: code }));
+        try { localStorage.setItem('rejoy_lang', code); } catch (e) {}
+        try {
+          await fetch(`/api/patients/${this.patient.id}/settings`, {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({ language: code })
+          });
+        } catch (e) {}
+      },
+      filteredCatalog() {
+        const q = this.query.trim().toLowerCase();
+        return this.catalog.filter(item => {
+          if (this.category !== 'all' && item.category !== this.category) return false;
+          if (!q) return true;
+          const hay = `${this.localized(item.name)} ${this.localized(item.desc)} ${item.category}`.toLowerCase();
+          return hay.includes(q);
+        });
+      },
+      async updateBag(itemId, delta) {
+        const res = await fetch(`/api/patients/${this.patient.id}/shop/bag`, {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ item_id: itemId, delta })
+        });
+        if (res.ok) {
+          this.bag = await res.json();
+          this.showToast(this.bag.toast || 'Bag updated.');
+        }
+      },
+      async checkoutBag() {
+        const res = await fetch(`/api/patients/${this.patient.id}/shop/checkout`, { method: 'POST' });
+        if (res.ok) {
+          this.bag = await res.json();
+          this.bagOpen = false;
+          this.showToast(this.bag.toast || 'Demo order placed!');
+        }
+      },
+      speakItem(item) {
+        const text = `${this.localized(item.name)}. ${this.localized(item.desc)}`;
+        window.RejoyVoice && window.RejoyVoice.speak(text, this.lang);
+      },
+      showToast(msg) {
+        this.toast = msg;
+        clearTimeout(this.toastTimer);
+        this.toastTimer = setTimeout(() => { this.toast = ''; }, 4000);
+      }
+    };
+  }
+</script>
+{% endblock %}

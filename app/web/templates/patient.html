@@ -17,11 +17,54 @@
     <!-- Top Bar -->
     <header class="mb-6">
       <div class="flex flex-wrap items-center justify-between gap-2 pb-4 border-b-2 border-mist mb-4">
-        <a href="/{% if not demo_mode %}?demo=0{% endif %}" class="inline-flex items-center rounded-md focus-visible:outline-sky-ink" aria-label="rejoy home">
-          {{ brand_lockup() }}
-        </a>
+        <div class="flex flex-wrap items-center gap-2.5">
+          <a href="/{% if not demo_mode %}?demo=0{% endif %}" class="inline-flex items-center rounded-md focus-visible:outline-sky-ink" aria-label="rejoy home">
+            {{ brand_lockup() }}
+          </a>
+          <nav aria-label="Patient pages" class="inline-flex items-center gap-1 bg-white border-2 border-mist rounded-full p-0.5">
+            <a href="/patient{% if not demo_mode %}?demo=0{% endif %}" class="px-2.5 py-1 rounded-full text-caption font-semibold bg-ink text-oat on-ink" x-text="t('nav_plan')">Plan</a>
+            <a href="/medications{% if not demo_mode %}?demo=0{% endif %}" class="px-2.5 py-1 rounded-full text-caption font-semibold text-slate hover:text-ink inline-flex items-center gap-1">
+              <svg class="w-3.5 h-3.5" aria-hidden="true"><use href="#i-pill"/></svg>
+              <span x-text="t('nav_meds')">Medications</span>
+            </a>
+            <a href="/shop{% if not demo_mode %}?demo=0{% endif %}" class="px-2.5 py-1 rounded-full text-caption font-semibold text-slate hover:text-ink inline-flex items-center gap-1">
+              <svg class="w-3.5 h-3.5" aria-hidden="true"><use href="#i-shopping-bag"/></svg>
+              <span x-text="t('nav_shop')">Shop</span>
+            </a>
+          </nav>
+        </div>
 
         <div class="flex flex-wrap items-center gap-2">
+          <!-- Multi-language Toggle (EN / हिं / म) -->
+          <div class="inline-flex items-center bg-white border-2 border-mist rounded-full p-0.5" role="group" aria-label="Language">
+            <template x-for="opt in langChoices" :key="opt.code">
+              <button
+                type="button"
+                @click="setLanguage(opt.code)"
+                :aria-pressed="language === opt.code"
+                class="min-h-[34px] px-2.5 rounded-full text-caption font-semibold transition-colors"
+                :class="language === opt.code ? 'bg-evergreen text-oat' : 'text-slate hover:text-ink'"
+                x-text="opt.short"
+              ></button>
+            </template>
+          </div>
+
+          <!-- Session / Care Notification Bell -->
+          <button
+            type="button"
+            @click="notifDrawerOpen = true"
+            class="btn btn--soft min-h-[40px] px-3 text-caption relative"
+            :aria-label="t('alerts')"
+          >
+            <svg class="w-3.5 h-3.5" aria-hidden="true"><use href="#i-bell"/></svg>
+            <span class="hidden sm:inline" x-text="t('alerts')">Alerts</span>
+            <span
+              x-show="(notifs.unread_count || 0) > 0"
+              class="min-w-[18px] h-[18px] px-1 rounded-full bg-coral text-white text-[11px] font-semibold inline-flex items-center justify-center tabular-nums"
+              x-text="notifs.unread_count"
+            ></span>
+          </button>
+
           <!-- Desktop / Phone preview toggle (visible on md+ screens) -->
           <div class="hidden md:inline-flex items-center bg-white border-2 border-mist rounded-full p-0.5" role="group" aria-label="Preview layout">
             <button
@@ -32,7 +75,7 @@
               :class="effectiveLayout() === 'desktop' ? 'bg-ink text-oat on-ink' : 'text-slate'"
             >
               <svg class="w-3.5 h-3.5" aria-hidden="true"><use href="#i-monitor"/></svg>
-              <span>Desktop</span>
+              <span x-text="t('desktop')">Desktop</span>
             </button>
             <button
               type="button"
@@ -42,7 +85,7 @@
               :class="effectiveLayout() === 'phone' ? 'bg-ink text-oat on-ink' : 'text-slate'"
             >
               <svg class="w-3.5 h-3.5" aria-hidden="true"><use href="#i-smartphone"/></svg>
-              <span>Phone</span>
+              <span x-text="t('phone')">Phone</span>
             </button>
           </div>
 
@@ -52,26 +95,39 @@
             class="btn btn--soft min-h-[40px] px-3 text-caption"
           >
             <svg class="w-3.5 h-3.5" aria-hidden="true"><use href="#i-settings"/></svg>
-            <span>Settings</span>
+            <span x-text="t('settings')">Settings</span>
           </button>
 
           {% if demo_mode %}
           <span class="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full bg-white border-2 border-mist text-caption text-slate">
             <svg class="w-3.5 h-3.5 flex-none" aria-hidden="true"><use href="#i-clock"/></svg>
             <span x-text="clockLabel()"></span>
-            <span>· Simulated</span>
+            <span>· <span x-text="t('simulated')">Simulated</span></span>
           </span>
           {% endif %}
-          <a href="/{% if not demo_mode %}?demo=0{% endif %}" class="btn--link">Switch user</a>
+          <a href="/{% if not demo_mode %}?demo=0{% endif %}" class="btn--link" x-text="t('switch_user')">Switch user</a>
         </div>
       </div>
 
       <!-- Mobile / Phone Header Summary (shown when not in desktop split layout) -->
       <div x-show="!isDesktopLayout()">
-        <h1 class="text-h1 font-display font-semibold text-ink" x-text="greetingText()">Hello, {{ initial.patient.name }}</h1>
-        <p class="text-small text-slate mt-1">
-          Appointment in <span x-text="data.patient.days_until_appointment"></span> days
-        </p>
+        <div class="flex items-start justify-between gap-2">
+          <div>
+            <h1 class="text-h1 font-display font-semibold text-ink" x-text="greetingText()">Hello, {{ initial.patient.name }}</h1>
+            <p class="text-small text-slate mt-1">
+              <span x-text="t('appt_in')">Appointment in</span> <span x-text="data.patient.days_until_appointment"></span> <span x-text="t('days')">days</span>
+            </p>
+          </div>
+          <button
+            type="button"
+            @click="speakSummary()"
+            class="btn btn--soft min-h-[40px] px-3 text-caption flex-none"
+            :aria-label="t('read_aloud')"
+          >
+            <svg class="w-4 h-4 text-evergreen" aria-hidden="true"><use href="#i-volume"/></svg>
+            <span x-text="speaking ? t('stop_audio') : t('read_aloud')">Listen</span>
+          </button>
+        </div>
 
         <!-- 5-segment Progress Ring + Rhythm Dots -->
         <div class="mt-4 bg-white rounded-lg p-4 relative overflow-hidden">
@@ -100,9 +156,9 @@
             </div>
             <div class="min-w-0 flex-1">
               <p class="text-body font-semibold text-ink leading-snug">
-                <span x-text="data.summary.completed"></span> of <span x-text="data.summary.total_sessions"></span> sessions confirmed complete
+                <span x-text="data.summary.completed"></span> / <span x-text="data.summary.total_sessions"></span> <span x-text="t('sessions_confirmed')">sessions confirmed complete</span>
               </p>
-              <p class="text-small text-slate mt-1">
+              <p class="text-small text-slate mt-1" x-text="t('completion_disclaimer')">
                 Completion shows adherence, not recovery. Your clinician reviews your progress.
               </p>
             </div>
@@ -110,7 +166,7 @@
 
           <!-- Weekly Rhythm Strip -->
           <div class="mt-3 pt-3 border-t-2 border-mist flex items-center justify-between gap-2">
-            <span class="text-caption font-semibold text-slate">This week</span>
+            <span class="text-caption font-semibold text-slate" x-text="t('this_week')">This week</span>
             <div class="flex items-center gap-2">
               <template x-for="sess in data.sessions" :key="'mr-' + sess.planned_session_id">
                 <div class="flex flex-col items-center gap-0.5">
@@ -144,9 +200,19 @@
             <div>
               <span class="inline-flex items-center gap-1.5 px-3 py-1 rounded-full bg-leaf-soft text-caption font-semibold text-ink mb-2">
                 <svg class="w-3.5 h-3.5 text-leaf-ink" aria-hidden="true"><use href="#i-calendar"/></svg>
-                <span>Appointment in <span x-text="data.patient.days_until_appointment"></span> days</span>
+                <span><span x-text="t('appt_in')">Appointment in</span> <span x-text="data.patient.days_until_appointment"></span> <span x-text="t('days')">days</span></span>
               </span>
-              <h1 class="text-h1 font-display font-semibold text-ink" x-text="greetingText()">Hello, {{ initial.patient.name }}</h1>
+              <div class="flex items-center gap-2">
+                <h1 class="text-h1 font-display font-semibold text-ink" x-text="greetingText()">Hello, {{ initial.patient.name }}</h1>
+                <button
+                  type="button"
+                  @click="speakSummary()"
+                  class="w-9 h-9 rounded-full bg-oat flex items-center justify-center text-evergreen hover:bg-leaf-soft flex-none"
+                  :aria-label="t('read_aloud')"
+                >
+                  <svg class="w-4 h-4" aria-hidden="true"><use href="#i-volume"/></svg>
+                </button>
+              </div>
             </div>
             <div x-show="!data.red_flag_active && data.summary.discomfort === 0" class="flex-none -mt-1">
               {{ sprout_proud(64, "desktop-sprout") }}
@@ -285,7 +351,7 @@
             :class="tab === 'plan' ? 'bg-ink text-oat on-ink' : 'text-slate hover:text-ink'"
           >
             <svg class="w-4 h-4" aria-hidden="true"><use href="#i-calendar-days"/></svg>
-            <span>Plan</span>
+            <span x-text="t('nav_plan')">Plan</span>
           </button>
           <button
             type="button"
@@ -295,7 +361,7 @@
             :class="tab === 'log' ? 'bg-ink text-oat on-ink' : 'text-slate hover:text-ink'"
           >
             <svg class="w-4 h-4" aria-hidden="true"><use href="#i-square-pen"/></svg>
-            <span>Log</span>
+            <span x-text="t('nav_log')">Log</span>
           </button>
           <button
             type="button"
@@ -305,7 +371,7 @@
             :class="tab === 'updates' ? 'bg-ink text-oat on-ink' : 'text-slate hover:text-ink'"
           >
             <svg class="w-4 h-4" aria-hidden="true"><use href="#i-bell"/></svg>
-            <span>Updates</span>
+            <span x-text="t('nav_updates')">Updates</span>
             <span
               x-show="updatesBadge() > 0"
               class="min-w-[20px] h-5 px-1.5 rounded-full text-caption font-semibold inline-flex items-center justify-center tabular-nums"
@@ -322,6 +388,25 @@
               <svg class="w-6 h-6 text-oat flex-none mt-0.5" aria-hidden="true"><use href="#i-triangle-alert"/></svg>
               <h2 class="font-display font-semibold text-h2 text-oat" x-text="data.red_flag_banner"></h2>
             </section>
+          </div>
+        </template>
+
+        <!-- Session Miss / Forgot-to-Log Notification Strip -->
+        <template x-if="primarySessionAlert() && tab === 'plan'">
+          <div class="mb-4 bg-sun-soft border-2 border-sun rounded-lg p-4 flex flex-wrap items-center justify-between gap-3 anim-fade" role="region" aria-label="Session alert">
+            <div class="flex items-start gap-3 min-w-0 flex-1">
+              <span class="w-9 h-9 rounded-full bg-white flex items-center justify-center text-sun-ink flex-none">
+                <svg class="w-5 h-5" aria-hidden="true"><use href="#i-bell"/></svg>
+              </span>
+              <div class="min-w-0">
+                <p class="text-small font-semibold text-ink" x-text="primarySessionAlert().title"></p>
+                <p class="text-caption text-slate" x-text="primarySessionAlert().body"></p>
+              </div>
+            </div>
+            <div class="flex items-center gap-2">
+              <button type="button" @click="handleAlertAction(primarySessionAlert())" class="btn btn--primary min-h-[38px] px-3.5 text-caption" x-text="t('notif_log_now')">Log now</button>
+              <button type="button" @click="notifDrawerOpen = true" class="btn btn--soft bg-white min-h-[38px] px-3 text-caption" x-text="t('alerts')">Alerts</button>
+            </div>
           </div>
         </template>
 
@@ -543,7 +628,7 @@
           <template x-if="!logResult">
             <form @submit.prevent="submitLog()" class="bg-white rounded-lg p-5 space-y-5" novalidate>
               <div class="flex items-center justify-between gap-2">
-                <h1 class="text-h1 font-display font-semibold text-ink">Log a session</h1>
+                <h1 class="text-h1 font-display font-semibold text-ink" x-text="t('log_tab_heading')">Log a session</h1>
                 <span class="w-10 h-10 rejoy-pebble bg-sun-soft flex items-center justify-center text-sun-ink" aria-hidden="true">
                   <svg class="w-5 h-5"><use href="#i-square-pen"/></svg>
                 </span>
@@ -679,17 +764,29 @@
                 </div>
               </div>
 
-              <!-- How did it go? -->
+              <!-- How did it go? + Voice Input -->
               <div>
-                <label for="log-text" class="block text-small font-semibold text-ink mb-1.5">How did it go?</label>
+                <div class="flex flex-wrap items-center justify-between gap-2 mb-1.5">
+                  <label for="log-text" class="block text-small font-semibold text-ink" x-text="t('notes_label')">How did it go?</label>
+                  <button
+                    type="button"
+                    @click="toggleVoiceDictation()"
+                    class="min-h-[36px] px-3 rounded-full text-caption font-semibold inline-flex items-center gap-1.5 border-2 transition-colors"
+                    :class="voiceListening ? 'bg-coral text-white border-coral animate-pulse' : 'bg-oat text-evergreen border-mist hover:border-evergreen'"
+                  >
+                    <svg class="w-3.5 h-3.5" aria-hidden="true"><use href="#i-mic"/></svg>
+                    <span x-text="voiceListening ? t('listening') : t('speak_note')">Voice input</span>
+                  </button>
+                </div>
                 <textarea
                   id="log-text"
                   rows="4"
                   x-model="form.original_text"
-                  placeholder="For example: I stopped halfway because of discomfort, or used a water bottle."
+                  :placeholder="t('notes_placeholder')"
                   aria-describedby="text-help"
                   class="field-textarea"
                 ></textarea>
+                <p x-show="voiceError" x-cloak class="text-caption text-coral-ink mt-1" x-text="voiceError"></p>
                 <div class="flex justify-between items-center mt-1">
                   <p id="text-help" class="text-caption text-slate">Optional notes in your own words.</p>
                   <p x-show="form.original_text.length >= 800" class="text-caption" :class="form.original_text.length > 1000 ? 'text-coral-ink font-semibold' : 'text-slate'">
@@ -699,7 +796,7 @@
               </div>
 
               <button type="submit" :disabled="submitting" class="btn btn--primary w-full">
-                <span x-text="submitting ? 'Saving…' : 'Save my log'"></span>
+                <span x-text="submitting ? 'Saving…' : t('save_btn')"></span>
               </button>
             </form>
           </template>
@@ -722,11 +819,16 @@
 
             <template x-for="c in pendingClarifications()" :key="c.id">
               <div class="bg-white rounded-lg p-4 space-y-3">
-                <div class="flex items-center gap-2 text-small font-semibold text-ink">
-                  <span class="w-8 h-8 rejoy-pebble bg-sky-soft flex items-center justify-center flex-none" aria-hidden="true">
-                    <svg class="w-4 h-4 text-sky-ink"><use href="#i-circle-help"/></svg>
-                  </span>
-                  <span>A quick question</span>
+                <div class="flex items-center justify-between gap-2">
+                  <div class="flex items-center gap-2 text-small font-semibold text-ink">
+                    <span class="w-8 h-8 rejoy-pebble bg-sky-soft flex items-center justify-center flex-none" aria-hidden="true">
+                      <svg class="w-4 h-4 text-sky-ink"><use href="#i-circle-help"/></svg>
+                    </span>
+                    <span>A quick question</span>
+                  </div>
+                  <button type="button" @click="speakText(c.question)" class="w-9 h-9 rounded-full bg-oat flex items-center justify-center text-evergreen hover:bg-leaf-soft" :aria-label="t('read_aloud')">
+                    <svg class="w-4 h-4" aria-hidden="true"><use href="#i-volume"/></svg>
+                  </button>
                 </div>
                 <p class="text-body text-ink" x-text="c.question"></p>
 
@@ -847,7 +949,7 @@
         :class="tab === 'plan' ? 'bg-ink text-oat on-ink' : 'text-slate'"
       >
         <svg class="w-4 h-4 flex-none" aria-hidden="true"><use href="#i-calendar-days"/></svg>
-        <span>Plan</span>
+        <span x-text="t('nav_plan')">Plan</span>
       </button>
       <button
         type="button"
@@ -857,7 +959,7 @@
         :class="tab === 'log' ? 'bg-ink text-oat on-ink' : 'text-slate'"
       >
         <svg class="w-4 h-4 flex-none" aria-hidden="true"><use href="#i-square-pen"/></svg>
-        <span>Log</span>
+        <span x-text="t('nav_log')">Log</span>
       </button>
       <button
         type="button"
@@ -867,7 +969,7 @@
         :class="tab === 'updates' ? 'bg-ink text-oat on-ink' : 'text-slate'"
       >
         <svg class="w-4 h-4 flex-none" aria-hidden="true"><use href="#i-bell"/></svg>
-        <span>Updates</span>
+        <span x-text="t('nav_updates')">Updates</span>
         <span
           x-show="updatesBadge() > 0"
           class="min-w-[20px] h-5 px-1.5 rounded-full text-caption font-semibold inline-flex items-center justify-center tabular-nums"
@@ -1007,6 +1109,23 @@
         </button>
       </div>
 
+      <!-- Multi-Language Setting -->
+      <fieldset class="border-0 p-0 m-0 space-y-2">
+        <legend class="block text-small font-semibold text-ink" x-text="t('lang_label')">Language</legend>
+        <p class="text-caption text-slate" x-text="t('lang_desc')">Switch labels and voice recognition between English, Hindi, and Marathi.</p>
+        <div class="grid grid-cols-3 gap-2">
+          <template x-for="opt in langChoices" :key="'set-' + opt.code">
+            <button
+              type="button"
+              @click="setLanguage(opt.code)"
+              class="min-h-[48px] px-3 rounded-md border-2 text-small font-semibold transition-colors"
+              :class="language === opt.code ? 'bg-ink text-oat border-ink on-ink' : 'bg-white text-ink border-mist hover:border-ink'"
+              x-text="opt.label"
+            ></button>
+          </template>
+        </div>
+      </fieldset>
+
       <!-- Display Layout Option (Auto | Desktop version | Phone version) -->
       <fieldset class="border-0 p-0 m-0 space-y-2.5">
         <legend class="block text-small font-semibold text-ink">Display version</legend>
@@ -1055,6 +1174,68 @@
       <div class="flex gap-3">
         <a href="/{% if not demo_mode %}?demo=0{% endif %}" class="btn btn--secondary flex-1">Switch user</a>
         <button type="button" @click="settingsOpen = false" class="btn btn--primary flex-1">Done</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Session Miss / Forgot-to-Log Notification Drawer -->
+  <div
+    x-show="notifDrawerOpen"
+    x-cloak
+    @keydown.escape.window="notifDrawerOpen = false"
+    class="fixed inset-0 z-50 flex justify-end bg-ink/50 anim-fade"
+    role="dialog"
+    aria-modal="true"
+    aria-labelledby="notif-drawer-title"
+  >
+    <div class="w-full max-w-[420px] bg-oat h-full p-5 overflow-y-auto space-y-4" @click.outside="notifDrawerOpen = false">
+      <div class="flex items-center justify-between border-b-2 border-mist pb-3">
+        <div>
+          <h2 id="notif-drawer-title" class="font-display font-semibold text-h2 text-ink" x-text="t('notif_title')">Session &amp; Care Alerts</h2>
+          <p class="text-caption text-slate" x-text="`${notifs.counts ? notifs.counts.session_alerts : 0} session · ${notifs.counts ? notifs.counts.medication_alerts : 0} medication`"></p>
+        </div>
+        <button type="button" @click="notifDrawerOpen = false" aria-label="Close alerts" class="w-10 h-10 rounded-full bg-white flex items-center justify-center text-ink">
+          <svg class="w-4 h-4" aria-hidden="true"><use href="#i-x"/></svg>
+        </button>
+      </div>
+
+      <!-- Browser Push Notification Opt-in -->
+      <div class="bg-white rounded-lg p-3.5 border border-mist flex items-center justify-between gap-2">
+        <span class="text-caption text-slate" x-text="browserNotifState === 'granted' ? t('notif_browser_on') : 'Get desktop alerts for missed/unlogged sessions'"></span>
+        <button
+          type="button"
+          @click="enableBrowserNotifications()"
+          class="btn btn--soft min-h-[36px] px-3 text-caption flex-none"
+          :disabled="browserNotifState === 'granted' || browserNotifState === 'unsupported'"
+          x-text="browserNotifState === 'granted' ? 'On' : t('notif_browser_btn')"
+        ></button>
+      </div>
+
+      <template x-if="(notifs.notifications || []).length === 0">
+        <p class="bg-white rounded-lg p-4 text-small text-slate" x-text="t('notif_empty')"></p>
+      </template>
+
+      <div class="space-y-3">
+        <template x-for="n in (notifs.notifications || [])" :key="n.id">
+          <div class="bg-white rounded-lg p-4 border-2 space-y-2.5" :class="n.severity === 'alert' ? 'border-coral' : (n.severity === 'warning' ? 'border-sun' : 'border-sky')">
+            <div class="flex items-start justify-between gap-2">
+              <p class="text-small font-semibold text-ink" x-text="n.title"></p>
+              <button type="button" @click="speakText(`${n.title}. ${n.body}`)" class="w-8 h-8 rounded-full bg-oat flex items-center justify-center text-evergreen flex-none" :aria-label="t('read_aloud')">
+                <svg class="w-3.5 h-3.5" aria-hidden="true"><use href="#i-volume"/></svg>
+              </button>
+            </div>
+            <p class="text-caption text-slate" x-text="n.body"></p>
+            <div class="flex flex-wrap items-center justify-between gap-2 pt-1">
+              <button
+                type="button"
+                @click="handleAlertAction(n)"
+                class="btn btn--primary min-h-[36px] px-3 text-caption"
+                x-text="n.category === 'medication' ? t('notif_open_meds') : t('notif_log_now')"
+              ></button>
+              <button type="button" @click="dismissNotif(n.id)" class="text-caption text-slate hover:text-ink" x-text="t('notif_dismiss')"></button>
+            </div>
+          </div>
+        </template>
       </div>
     </div>
   </div>
@@ -1136,6 +1317,7 @@
   </div>
   {% endif %}
 </div>
+{% include "_voice_assistant.html" %}
 
 <script id="initial-patient-data" type="application/json">{{ initial_json | tojson }}</script>
 <script>
@@ -1143,8 +1325,15 @@
     const initial = JSON.parse(document.getElementById('initial-patient-data').textContent);
     return {
       data: initial,
+      notifs: initial.notifications || { unread_count: 0, counts: { session_alerts: 0, medication_alerts: 0 }, notifications: [] },
       tab: 'plan',
       layoutPreference: (initial.preferences && initial.preferences.layout) || 'auto',
+      language: (window.rejoyGetSavedLang && window.rejoyGetSavedLang(initial.preferences && initial.preferences.language)) || 'en',
+      langChoices: [
+        { code: 'en', short: 'EN', label: 'English' },
+        { code: 'hi', short: 'हिं', label: 'हिन्दी (Hindi)' },
+        { code: 'mr', short: 'म', label: 'मराठी (Marathi)' }
+      ],
       windowWidth: window.innerWidth,
       loading: false,
       loadError: false,
@@ -1154,6 +1343,12 @@
       logResult: null,
       detailSession: null,
       settingsOpen: false,
+      notifDrawerOpen: false,
+      browserNotifState: (typeof Notification !== 'undefined' ? Notification.permission : 'unsupported'),
+      voiceListening: false,
+      voiceRec: null,
+      voiceError: '',
+      speaking: false,
       demoSheetOpen: false,
       resetConfirmOpen: false,
       scenarioStatus: '',
@@ -1190,7 +1385,153 @@
       init() {
         this.resetFormDefaults();
         this.syncViewport();
+        document.documentElement.lang = this.language;
         window.addEventListener('resize', () => this.syncViewport());
+        window.addEventListener('rejoy-assistant-action', (ev) => {
+          const action = ev && ev.detail;
+          if (action === 'log') this.switchTab('log');
+          else if (action === 'notifications') this.notifDrawerOpen = true;
+        });
+        this.refreshNotifications(false);
+      },
+      t(key) {
+        return window.rejoyT ? window.rejoyT(this.language, key, key) : key;
+      },
+      async setLanguage(code) {
+        this.language = code;
+        document.documentElement.lang = code;
+        window.dispatchEvent(new CustomEvent('rejoy-lang-changed', { detail: code }));
+        try { localStorage.setItem('rejoy_lang', code); } catch (e) {}
+        try {
+          const res = await fetch(`/api/patients/${this.data.patient.id}/settings`, {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({ language: code })
+          });
+          if (res.ok) {
+            const d = await res.json();
+            if (this.data.preferences) this.data.preferences.language = d.language;
+            this.showToast(d.toast || 'Settings saved.');
+          }
+        } catch (e) {}
+      },
+      speakText(text) {
+        if (!window.RejoyVoice) return;
+        window.RejoyVoice.speak(text, this.language, (s) => { this.speaking = s; });
+      },
+      speakSummary() {
+        if (this.speaking) {
+          window.RejoyVoice && window.RejoyVoice.stopSpeaking();
+          this.speaking = false;
+          return;
+        }
+        const msg = `${this.greetingText()}. ${this.data.summary.completed} / ${this.data.summary.total_sessions} ${this.t('sessions_confirmed')}. ${this.t('appt_in')} ${this.data.patient.days_until_appointment} ${this.t('days')}.`;
+        this.speakText(msg);
+      },
+      toggleVoiceDictation() {
+        this.voiceError = '';
+        if (this.voiceListening && this.voiceRec) {
+          this.voiceRec.stop();
+          this.voiceListening = false;
+          return;
+        }
+        if (!window.RejoyVoice || !window.RejoyVoice.isSttSupported()) {
+          this.voiceError = window.RejoyVoice
+            ? window.RejoyVoice.describeMicError('unsupported', this.language)
+            : this.t('voice_unsupported');
+          return;
+        }
+        this.voiceListening = true;
+        this.voiceRec = window.RejoyVoice.listen({
+          lang: this.language,
+          onResult: (transcript) => {
+            const cur = (this.form.original_text || '').trim();
+            this.form.original_text = cur ? `${cur} ${transcript}` : transcript;
+          },
+          onAudioBlob: async (blob) => {
+            const fd = new FormData();
+            fd.append('audio', blob, 'note.webm');
+            fd.append('language', this.language);
+            try {
+              const res = await fetch(`/api/patients/${this.data.patient.id}/voice/transcribe`, {
+                method: 'POST',
+                body: fd
+              });
+              const d = await res.json();
+              if (res.ok && d.transcript) {
+                const cur = (this.form.original_text || '').trim();
+                this.form.original_text = cur ? `${cur} ${d.transcript}` : d.transcript;
+              } else {
+                this.voiceError = d.detail || this.t('voice_error');
+              }
+            } catch (e) {
+              this.voiceError = this.t('voice_error');
+            }
+          },
+          onError: (code) => {
+            this.voiceError = window.RejoyVoice.describeMicError(code, this.language);
+            this.voiceListening = false;
+          },
+          onEnd: () => {
+            this.voiceListening = false;
+          }
+        });
+      },
+      primarySessionAlert() {
+        return (this.notifs.notifications || []).find(n => n.category === 'session') || null;
+      },
+      async refreshNotifications(triggerPush) {
+        const prevIds = new Set((this.notifs.notifications || []).map(n => n.id));
+        try {
+          const res = await fetch(`/api/patients/${this.data.patient.id}/notifications`);
+          if (res.ok) {
+            const next = await res.json();
+            this.notifs = next;
+            if (triggerPush && this.browserNotifState === 'granted' && window.RejoyVoice) {
+              const fresh = (next.notifications || []).find(n => n.category === 'session' && !prevIds.has(n.id));
+              if (fresh) window.RejoyVoice.triggerBrowserNotification(fresh.title, fresh.body);
+            }
+          }
+        } catch (e) {}
+      },
+      async enableBrowserNotifications() {
+        if (typeof Notification === 'undefined') {
+          this.browserNotifState = 'unsupported';
+          return;
+        }
+        const perm = await Notification.requestPermission();
+        this.browserNotifState = perm;
+        if (perm === 'granted') {
+          const first = this.primarySessionAlert();
+          if (first && window.RejoyVoice) {
+            window.RejoyVoice.triggerBrowserNotification(first.title, first.body);
+          }
+        }
+      },
+      async dismissNotif(id) {
+        const res = await fetch(`/api/patients/${this.data.patient.id}/notifications/dismiss`, {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ notification_id: id })
+        });
+        if (res.ok) this.notifs = await res.json();
+      },
+      handleAlertAction(n) {
+        this.notifDrawerOpen = false;
+        if (n.category === 'medication') {
+          window.location.href = '/medications{% if not demo_mode %}?demo=0{% endif %}';
+          return;
+        }
+        if (n.kind === 'forgot_to_log' && n.clarification_id) {
+          this.switchTab('updates');
+          return;
+        }
+        const sess = (this.data.sessions || []).find(s => s.planned_session_id === n.planned_session_id);
+        if (sess) {
+          this.openLogForSession(sess);
+        } else {
+          this.switchTab('log');
+        }
       },
       syncViewport() {
         this.windowWidth = window.innerWidth;
@@ -1300,7 +1641,12 @@
           if (this.data.preferences && this.data.preferences.layout) {
             this.layoutPreference = this.data.preferences.layout;
           }
+          if (this.data.preferences && this.data.preferences.language) {
+            this.language = this.data.preferences.language;
+            document.documentElement.lang = this.language;
+          }
           this.syncViewport();
+          await this.refreshNotifications(true);
         } catch (e) {
           this.loadError = true;
         } finally {
@@ -1358,6 +1704,7 @@
           this.data = payload.week;
           this.logResult = payload;
           this.showToast(payload.toast || 'Saved.');
+          await this.refreshNotifications(false);
         } catch (e) {
           this.formError = "We couldn't save that. Check your connection and try again. Your answers are still here.";
         } finally {
@@ -1412,6 +1759,7 @@
           if (res.ok) {
             this.data = payload.week;
             this.showToast(payload.toast || 'Answer sent.');
+            await this.refreshNotifications(false);
           }
         } finally {
           this.submittingClarif = null;
@@ -1419,8 +1767,8 @@
       },
       greetingText() {
         const hr = parseInt(this.data.sim_now.slice(11, 13), 10);
-        const prefix = hr < 12 ? 'Good morning' : (hr < 17 ? 'Good afternoon' : 'Good evening');
-        return `${prefix}, ${this.data.patient.name}`;
+        const key = hr < 12 ? 'good_morning' : (hr < 17 ? 'good_afternoon' : 'good_evening');
+        return `${this.t(key)}, ${this.data.patient.name}`;
       },
       clockLabel() {
         const d = new Date(this.data.sim_now);
@@ -1518,12 +1866,12 @@
         }[comp] || 'calendar';
       },
       completionChipLabel(sess) {
-        if (sess.completion === 'completed') return 'Completed';
-        if (sess.completion === 'partial') return sess.completion_pct !== null ? `Partial ${sess.completion_pct}%` : 'Partial';
-        if (sess.completion === 'unknown') return 'Awaiting clarification';
-        if (sess.completion === 'not_done') return 'Confirmed not done';
-        if (sess.completion === 'due_today') return 'Due today';
-        return 'Upcoming';
+        if (sess.completion === 'completed') return this.t('status_completed');
+        if (sess.completion === 'partial') return sess.completion_pct !== null ? `${this.t('status_partial')} ${sess.completion_pct}%` : this.t('status_partial');
+        if (sess.completion === 'unknown') return this.t('status_unknown');
+        if (sess.completion === 'not_done') return this.t('status_not_done');
+        if (sess.completion === 'due_today') return this.t('status_due_today');
+        return this.t('status_upcoming');
       },
       messageIcon(kind) {
         return {
