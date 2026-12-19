@@ -9,12 +9,13 @@ from sqlalchemy import select
 from sqlalchemy.orm import Session
 
 from app.auth import require_clinician
-from app.config import load_clinic_rules
+from app.config import load_clinic_rules, settings
 from app.core.clinician_actions import add_clinician_note, mark_flag_reviewed, request_clarification
 from app.core.clock import format_dt, get_sim_now, parse_date, parse_dt
 from app.core.interpreter import write_clinician_summary
 from app.core.reconciler import compute_patient_summary, get_clinician_patient_week
 from app.db import get_db
+from app.integrations.refresh import get_references_for_topics, get_sources_status
 from app.models import (
     ActivityEvent,
     AgentRun,
@@ -167,6 +168,8 @@ def _build_clinician_patient_payload(patient: Patient, db: Session) -> dict[str,
         if f.type == "discomfort":
             topics.append("discomfort")
 
+        public_refs = get_references_for_topics(db, topics, limit=3)
+
         card = {
             "id": f.id,
             "planned_session_id": f.planned_session_id,
@@ -196,6 +199,7 @@ def _build_clinician_patient_payload(patient: Patient, db: Session) -> dict[str,
                 "action": dr.action,
                 "treatment_change": dr.treatment_change,
                 "review_status": "Reviewed" if f.status == "reviewed" else "Needs review",
+                "public_references": public_refs,
                 "steps": [
                     {"id": nid, "label": nlabel, "visited": nid in node_path}
                     for nid, nlabel in ALL_NODES
@@ -269,6 +273,7 @@ def _build_clinician_patient_payload(patient: Patient, db: Session) -> dict[str,
         )
 
     rules_cfg = load_clinic_rules()
+    sources_status = get_sources_status(db)
     return {
         "patient": {
             "id": patient.id,
@@ -309,6 +314,8 @@ def _build_clinician_patient_payload(patient: Patient, db: Session) -> dict[str,
         "audit_log": grouped_audit,
         "clinic_rules": rules_cfg["rules"],
         "red_flag_phrases": rules_cfg.get("red_flag_phrases", []),
+        "sources_status": sources_status,
+        "olostep_configured": bool(settings.olostep_api_key),
     }
 
 

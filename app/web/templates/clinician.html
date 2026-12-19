@@ -262,6 +262,58 @@
                               <span x-text="flag.decision_report.review_status"></span>
                             </span>
                           </dd>
+
+                          <template x-if="flag.decision_report.public_references && flag.decision_report.public_references.length > 0">
+                            <dt class="font-semibold text-slate">Public references</dt>
+                          </template>
+                          <template x-if="flag.decision_report.public_references && flag.decision_report.public_references.length > 0">
+                            <dd class="m-0 space-y-2.5">
+                              <template x-for="ref in flag.decision_report.public_references" :key="'dr-ref-' + flag.id + '-' + ref.id">
+                                <div class="bg-oat border-2 border-mist rounded-card p-3.5 space-y-2">
+                                  <div class="flex items-start gap-2 text-caption text-slate">
+                                    <svg class="w-4 h-4 text-slate flex-none mt-0.5" aria-hidden="true"><use href="#i-globe"/></svg>
+                                    <span>Public reference. Not agent advice. Not used in any decision.</span>
+                                  </div>
+                                  <div class="flex flex-wrap items-start justify-between gap-2">
+                                    <div>
+                                      <p class="text-small text-slate" x-text="ref.publisher"></p>
+                                      <p class="text-body font-semibold text-ink" x-text="ref.title"></p>
+                                      <p class="text-caption text-slate" x-text="ref.host"></p>
+                                    </div>
+                                    <span class="chip text-caption" :class="sourceChipClass(ref.chip_state)">
+                                      <svg aria-hidden="true"><use :href="`#i-${sourceChipIcon(ref.chip_state)}`"/></svg>
+                                      <span x-text="ref.chip_label"></span>
+                                    </span>
+                                  </div>
+                                  <p class="text-caption text-slate" x-text="ref.meta_status"></p>
+                                  <div class="flex flex-wrap items-center gap-4">
+                                    <a :href="ref.url" target="_blank" rel="noopener noreferrer" class="btn--link">
+                                      <span>Open source</span>
+                                      <span class="sr-only">(opens in a new tab)</span>
+                                      <svg class="w-4 h-4" aria-hidden="true"><use href="#i-external-link"/></svg>
+                                    </a>
+                                    <template x-if="ref.has_copy">
+                                      <button
+                                        type="button"
+                                        @click="toggleExcerpt('dr-' + flag.id + '-' + ref.id)"
+                                        :aria-expanded="!!openExcerpts['dr-' + flag.id + '-' + ref.id]"
+                                        class="btn btn--soft min-h-[40px] px-3 text-caption"
+                                      >
+                                        <span>Show excerpt</span>
+                                        <svg class="w-3.5 h-3.5 transition-transform" :class="openExcerpts['dr-' + flag.id + '-' + ref.id] ? 'rotate-180' : ''" aria-hidden="true"><use href="#i-chevron-down"/></svg>
+                                      </button>
+                                    </template>
+                                  </div>
+                                  <template x-if="ref.has_copy && openExcerpts['dr-' + flag.id + '-' + ref.id]">
+                                    <div class="pt-1 space-y-1">
+                                      <p class="text-caption font-semibold text-slate">Publisher's words</p>
+                                      <div class="quote-publisher" x-text="ref.excerpt"></div>
+                                    </div>
+                                  </template>
+                                </div>
+                              </template>
+                            </dd>
+                          </template>
                         </dl>
 
                         <!-- Node-path stepper -->
@@ -539,16 +591,41 @@
               </section>
             </div>
 
-            <!-- Escalation Rules (read-only) -->
-            <section aria-label="Escalation rules" class="bg-white rounded-card p-5 space-y-3">
-              <div class="flex flex-wrap items-center justify-between gap-2">
-                <div class="flex items-center gap-2">
-                  <h2 class="font-display font-semibold text-h2 text-ink">Escalation rules</h2>
-                  <span class="chip chip--upcoming">
-                    <svg aria-hidden="true"><use href="#i-lock"/></svg>
-                    <span>Read-only</span>
-                  </span>
+            <!-- Escalation Rules (read-only) + Olostep Public References -->
+            <section aria-label="Escalation rules" class="bg-white rounded-card p-5 space-y-4">
+              <div class="flex flex-wrap items-start justify-between gap-3">
+                <div class="space-y-1">
+                  <div class="flex flex-wrap items-center gap-2">
+                    <h2 class="font-display font-semibold text-h2 text-ink">Escalation rules</h2>
+                    <span class="chip chip--upcoming">
+                      <svg aria-hidden="true"><use href="#i-lock"/></svg>
+                      <span>Read-only</span>
+                    </span>
+                  </div>
+                  <p class="text-caption text-slate">
+                    <span x-text="selected.sources_status ? selected.sources_status.header_summary : 'Not fetched yet'"></span>
+                    <span> · Public sources fetched with Olostep.</span>
+                  </p>
                 </div>
+
+                <div class="flex flex-col items-start sm:items-end gap-1">
+                  <button
+                    type="button"
+                    @click="refreshSources()"
+                    :disabled="!selected.olostep_configured || refreshingSources"
+                    :aria-busy="refreshingSources"
+                    class="btn btn--secondary min-h-[48px] text-small"
+                  >
+                    <svg class="w-4 h-4" aria-hidden="true"><use href="#i-refresh-cw"/></svg>
+                    <span x-text="refreshingSources ? 'Refreshing…' : 'Refresh sources'"></span>
+                  </button>
+                  <p x-show="!selected.olostep_configured" class="text-caption text-slate">Not configured on this server.</p>
+                </div>
+              </div>
+
+              <div x-show="sourcesError" x-cloak role="alert" class="field-error-box">
+                <svg class="w-4 h-4 text-coral-ink flex-none mt-0.5" aria-hidden="true"><use href="#i-circle-alert"/></svg>
+                <span x-text="sourcesError"></span>
               </div>
 
               <div class="hidden md:block">
@@ -559,16 +636,81 @@
                       <th scope="col" class="py-2 pr-3">Rule</th>
                       <th scope="col" class="py-2 pr-3">Priority</th>
                       <th scope="col" class="py-2 pr-3">Timing</th>
-                      <th scope="col" class="py-2">Rule summary</th>
+                      <th scope="col" class="py-2">Rule summary &amp; public references</th>
                     </tr>
                   </thead>
                   <tbody>
                     <template x-for="[key, r] in Object.entries(selected.clinic_rules)" :key="key">
-                      <tr class="border-b border-mist text-small">
-                        <td class="py-2.5 pr-3 font-semibold text-ink" x-text="r.label"></td>
-                        <td class="py-2.5 pr-3 text-ink capitalize" x-text="r.priority"></td>
-                        <td class="py-2.5 pr-3 text-slate" x-text="ruleTiming(r)"></td>
-                        <td class="py-2.5 text-slate" x-text="r.description"></td>
+                      <tr class="border-b border-mist text-small align-top">
+                        <td class="py-3 pr-3 font-semibold text-ink" x-text="r.label"></td>
+                        <td class="py-3 pr-3 text-ink capitalize" x-text="r.priority"></td>
+                        <td class="py-3 pr-3 text-slate" x-text="ruleTiming(r)"></td>
+                        <td class="py-3 text-slate space-y-2">
+                          <p class="m-0" x-text="r.description"></p>
+                          <template x-if="r.topic && sourcesForTopic(r.topic).length > 0">
+                            <div>
+                              <button
+                                type="button"
+                                @click="toggleRuleSources(key)"
+                                :aria-expanded="!!openRuleSources[key]"
+                                class="btn--link min-h-[36px] text-ink"
+                              >
+                                <svg class="w-4 h-4 transition-transform" :class="openRuleSources[key] ? 'rotate-180' : ''" aria-hidden="true"><use href="#i-chevron-down"/></svg>
+                                <span>Sources (<span x-text="sourcesForTopic(r.topic).length"></span>)</span>
+                              </button>
+
+                              <div x-show="openRuleSources[key]" x-cloak class="mt-2 grid grid-cols-1 xl:grid-cols-2 gap-3 anim-fade">
+                                <template x-for="ref in sourcesForTopic(r.topic)" :key="'rule-' + key + '-' + ref.id">
+                                  <div class="bg-oat border-2 border-mist rounded-card p-3.5 space-y-2">
+                                    <div class="flex items-start gap-2 text-caption text-slate">
+                                      <svg class="w-4 h-4 text-slate flex-none mt-0.5" aria-hidden="true"><use href="#i-globe"/></svg>
+                                      <span>Public reference. Not agent advice. Not used in any decision.</span>
+                                    </div>
+                                    <div class="flex flex-wrap items-start justify-between gap-2">
+                                      <div>
+                                        <p class="text-small text-slate" x-text="ref.publisher"></p>
+                                        <p class="text-body font-semibold text-ink" x-text="ref.title"></p>
+                                        <p class="text-caption text-slate" x-text="ref.host"></p>
+                                      </div>
+                                      <span class="chip text-caption" :class="sourceChipClass(ref.chip_state)">
+                                        <svg aria-hidden="true"><use :href="`#i-${sourceChipIcon(ref.chip_state)}`"/></svg>
+                                        <span x-text="ref.chip_label"></span>
+                                      </span>
+                                    </div>
+                                    <p class="text-caption text-slate" x-text="ref.meta_status"></p>
+                                    <p x-show="ref.change_state === 'changed'" class="text-caption text-ink">
+                                      Re-read the source and decide whether clinic rules need updating.
+                                    </p>
+                                    <div class="flex flex-wrap items-center gap-4">
+                                      <a :href="ref.url" target="_blank" rel="noopener noreferrer" class="btn--link">
+                                        <span>Open source</span>
+                                        <span class="sr-only">(opens in a new tab)</span>
+                                        <svg class="w-4 h-4" aria-hidden="true"><use href="#i-external-link"/></svg>
+                                      </a>
+                                      <template x-if="ref.has_copy">
+                                        <button
+                                          type="button"
+                                          @click="toggleExcerpt('rule-' + key + '-' + ref.id)"
+                                          :aria-expanded="!!openExcerpts['rule-' + key + '-' + ref.id]"
+                                          class="btn btn--soft min-h-[40px] px-3 text-caption"
+                                        >
+                                          <span>Show excerpt</span>
+                                          <svg class="w-3.5 h-3.5 transition-transform" :class="openExcerpts['rule-' + key + '-' + ref.id] ? 'rotate-180' : ''" aria-hidden="true"><use href="#i-chevron-down"/></svg>
+                                        </button>
+                                      </template>
+                                    </div>
+                                    <template x-if="ref.has_copy && openExcerpts['rule-' + key + '-' + ref.id]">
+                                      <div class="pt-1 space-y-1">
+                                        <p class="text-caption font-semibold text-slate">Publisher's words</p>
+                                        <div class="quote-publisher" x-text="ref.excerpt"></div>
+                                      </div>
+                                    </template>
+                                  </div>
+                                </template>
+                              </div>
+                            </div>
+                          </template>
+                        </td>
                       </tr>
                     </template>
                   </tbody>
@@ -577,12 +719,45 @@
 
               <div class="md:hidden space-y-2">
                 <template x-for="[key, r] in Object.entries(selected.clinic_rules)" :key="'mr-' + key">
-                  <div class="bg-oat/60 rounded-md p-3 space-y-1 text-small">
+                  <div class="bg-oat/60 rounded-md p-3 space-y-2 text-small">
                     <div class="flex items-center justify-between gap-2">
                       <span class="font-semibold text-ink" x-text="r.label"></span>
                       <span class="text-caption font-semibold text-ink capitalize" x-text="`${r.priority} · ${ruleTiming(r)}`"></span>
                     </div>
                     <p class="text-caption text-slate" x-text="r.description"></p>
+                    <template x-if="r.topic && sourcesForTopic(r.topic).length > 0">
+                      <div class="space-y-2">
+                        <button
+                          type="button"
+                          @click="toggleRuleSources('m-' + key)"
+                          :aria-expanded="!!openRuleSources['m-' + key]"
+                          class="btn--link min-h-[36px] text-ink"
+                        >
+                          <svg class="w-4 h-4 transition-transform" :class="openRuleSources['m-' + key] ? 'rotate-180' : ''" aria-hidden="true"><use href="#i-chevron-down"/></svg>
+                          <span>Sources (<span x-text="sourcesForTopic(r.topic).length"></span>)</span>
+                        </button>
+                        <div x-show="openRuleSources['m-' + key]" x-cloak class="space-y-2 anim-fade">
+                          <template x-for="ref in sourcesForTopic(r.topic)" :key="'mrule-' + key + '-' + ref.id">
+                            <div class="bg-oat border-2 border-mist rounded-card p-3 space-y-1.5">
+                              <p class="text-caption text-slate">Public reference. Not agent advice. Not used in any decision.</p>
+                              <p class="text-small font-semibold text-ink" x-text="ref.title"></p>
+                              <p class="text-caption text-slate" x-text="`${ref.publisher} · ${ref.meta_status}`"></p>
+                              <span class="chip text-caption" :class="sourceChipClass(ref.chip_state)">
+                                <svg aria-hidden="true"><use :href="`#i-${sourceChipIcon(ref.chip_state)}`"/></svg>
+                                <span x-text="ref.chip_label"></span>
+                              </span>
+                              <div>
+                                <a :href="ref.url" target="_blank" rel="noopener noreferrer" class="btn--link">
+                                  <span>Open source</span>
+                                  <span class="sr-only">(opens in a new tab)</span>
+                                  <svg class="w-4 h-4" aria-hidden="true"><use href="#i-external-link"/></svg>
+                                </a>
+                              </div>
+                            </div>
+                          </template>
+                        </div>
+                      </div>
+                    </template>
                   </div>
                 </template>
               </div>
@@ -627,6 +802,14 @@
                   <button type="button" @click="simRunMeeraFull()" class="btn btn--primary text-small">Run full Meera scenario</button>
                   <button type="button" @click="simAdvanceEod()" class="btn btn--soft bg-white text-small">Advance to end of day</button>
                   <button type="button" @click="simSweep()" class="btn btn--soft bg-white text-small">Run sweep now</button>
+                  <button
+                    type="button"
+                    @click="refreshSources()"
+                    :disabled="!selected.olostep_configured || refreshingSources"
+                    class="btn btn--soft bg-white text-small"
+                  >
+                    <span x-text="refreshingSources ? 'Refreshing sources…' : 'Refresh sources (Olostep)'"></span>
+                  </button>
                   <button type="button" @click="openResetModal()" class="btn btn--careful text-small">Reset demo data</button>
                 </div>
 
@@ -814,6 +997,10 @@
       busyAction: false,
       activeFilter: null,
       openReports: {},
+      openRuleSources: { discomfort: true },
+      openExcerpts: {},
+      refreshingSources: false,
+      sourcesError: '',
       showReviewed: false,
       auditOpen: false,
       reviewModalFlag: null,
@@ -1093,6 +1280,47 @@
         if (r.escalation_hours) return `After ${r.escalation_hours}h`;
         if (r.consecutive_count) return `${r.consecutive_count} consecutive`;
         return 'Info only';
+      },
+      sourcesForTopic(topic) {
+        if (!this.selected || !this.selected.sources_status || !topic) return [];
+        return (this.selected.sources_status.sources || []).filter(s => (s.topics || []).includes(topic));
+      },
+      toggleRuleSources(key) {
+        this.openRuleSources[key] = !this.openRuleSources[key];
+      },
+      toggleExcerpt(key) {
+        this.openExcerpts[key] = !this.openExcerpts[key];
+      },
+      sourceChipClass(chipState) {
+        if (chipState === 'up_to_date') return 'chip--source-ok';
+        if (chipState === 'changed') return 'chip--source-changed';
+        return 'chip--source-muted';
+      },
+      sourceChipIcon(chipState) {
+        return {
+          not_fetched: 'circle-dashed',
+          up_to_date: 'circle-check',
+          changed: 'refresh-cw',
+          fetch_failed: 'circle-slash'
+        }[chipState] || 'circle-dashed';
+      },
+      async refreshSources() {
+        this.refreshingSources = true;
+        this.sourcesError = '';
+        try {
+          const res = await fetch('/api/sources/refresh', { method: 'POST' });
+          const d = await res.json();
+          if (!res.ok) {
+            this.sourcesError = d.detail || 'Could not refresh public references.';
+            return;
+          }
+          await this.reloadAll();
+          this.showToast(d.toast || 'Sources refreshed.');
+        } catch (e) {
+          this.sourcesError = 'Could not reach server to refresh public references.';
+        } finally {
+          this.refreshingSources = false;
+        }
       },
       async switchDemoUser(userId) {
         const res = await fetch('/api/auth/switch', {

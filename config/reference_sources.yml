@@ -1,0 +1,25 @@
+allowed_hosts:
+  - medlineplus.gov
+  - www.medlineplus.gov
+
+sources:
+  - id: ref-chest-pain
+    topics: [red_flag]
+    publisher: "MedlinePlus (US National Library of Medicine)"
+    title: "Chest pain"
+    url: "https://www.medlineplus.gov/chestpain.html"
+  - id: ref-fainting
+    topics: [red_flag]
+    publisher: "MedlinePlus (US National Library of Medicine)"
+    title: "Fainting"
+    url: "https://medlineplus.gov/fainting.html"
+  - id: ref-breathing
+    topics: [red_flag]
+    publisher: "MedlinePlus (US National Library of Medicine)"
+    title: "Breathing problems"
+    url: "https://www.medlineplus.gov/breathingproblems.html"
+  - id: ref-pain
+    topics: [red_flag, discomfort]
+    publisher: "MedlinePlus (US National Library of Medicine)"
+    title: "Pain"
+    url: "https://medlineplus.gov/pain.html"
