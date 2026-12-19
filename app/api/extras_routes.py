@@ -1,7 +1,7 @@
 from __future__ import annotations
 
 import json
-from typing import Any, Literal
+from typing import Literal
 
 from fastapi import APIRouter, Depends, File, Form, HTTPException, UploadFile
 from pydantic import BaseModel, Field
@@ -685,7 +685,7 @@ def get_clinician_notifications(
 class AssistantAskRequest(BaseModel):
     question: str = Field(..., min_length=1, max_length=800)
     language: Literal["en", "hi", "mr"] = "en"
-    history: list[dict[str, Any]] = Field(default_factory=list)
+    history: list[dict] = Field(default_factory=list)
     mode: Literal["search", "voice"] = "search"
 
 
