@@ -23,11 +23,11 @@
 
 {% macro five_dots() -%}
 <div class="rejoy-dots" aria-hidden="true">
-  <span style="background: var(--sky);"></span>
-  <span style="background: var(--coral);"></span>
-  <span style="background: var(--dusk);"></span>
-  <span style="background: var(--leaf);"></span>
-  <span style="background: var(--sun);"></span>
+  <span data-rejoy-float data-float-strength="6" data-float-radius="120" style="background: var(--sky);"></span>
+  <span data-rejoy-float data-float-strength="8" data-float-radius="120" style="background: var(--coral);"></span>
+  <span data-rejoy-float data-float-strength="7" data-float-radius="120" style="background: var(--dusk);"></span>
+  <span data-rejoy-float data-float-strength="8" data-float-radius="120" style="background: var(--leaf);"></span>
+  <span data-rejoy-float data-float-strength="6" data-float-radius="120" style="background: var(--sun);"></span>
 </div>
 {%- endmacro %}
 
@@ -38,59 +38,102 @@
 </span>
 {%- endmacro %}
 
-{% macro sol_happy(size=128, prefix="solh") -%}
-<svg width="{{ size }}" height="{{ size }}" viewBox="0 0 200 200" aria-hidden="true" focusable="false">
+{% macro sol_happy(size=128, prefix="solh", tilt=0) -%}
+<svg data-rejoy-character data-base-tilt="{{ tilt }}" class="cursor-pointer select-none" width="{{ size }}" height="{{ size }}" viewBox="0 0 200 200" aria-hidden="true" focusable="false">
   <defs><circle id="{{ prefix }}-shape" cx="100" cy="100" r="62"/></defs>
   <g>
     <use href="#{{ prefix }}-shape" fill="#E8EAF1" stroke="#E8EAF1" stroke-width="22" stroke-linejoin="round" transform="translate(3 5)"/>
     <use href="#{{ prefix }}-shape" fill="#fff" stroke="#fff" stroke-width="22" stroke-linejoin="round"/>
     <use href="#{{ prefix }}-shape" fill="#FFC247"/>
   </g>
-  <g transform="translate(4 -2)" fill="none" stroke="#1F2A44" stroke-width="7" stroke-linecap="round" stroke-linejoin="round">
-    <path d="M74 90q10 11 20 0M108 90q10 11 20 0M82 114q19 20 38 0"/>
+  <g data-rejoy-eyes data-max-offset="10">
+    <circle cx="82" cy="92" r="7.5" fill="#1F2A44"/>
+    <circle cx="84.5" cy="89.5" r="2.2" fill="#FFF6E9"/>
+    <circle cx="118" cy="92" r="7.5" fill="#1F2A44"/>
+    <circle cx="120.5" cy="89.5" r="2.2" fill="#FFF6E9"/>
+  </g>
+  <g data-rejoy-mouth fill="none" stroke="#1F2A44" stroke-width="7" stroke-linecap="round" stroke-linejoin="round">
+    <path d="M81 114q19 20 38 0"/>
   </g>
 </svg>
 {%- endmacro %}
 
-{% macro sol_calm(size=96, prefix="solc") -%}
-<svg width="{{ size }}" height="{{ size }}" viewBox="0 0 200 200" aria-hidden="true" focusable="false">
+{% macro sol_calm(size=96, prefix="solc", tilt=0) -%}
+<svg data-rejoy-character data-base-tilt="{{ tilt }}" class="cursor-pointer select-none" width="{{ size }}" height="{{ size }}" viewBox="0 0 200 200" aria-hidden="true" focusable="false">
   <defs><circle id="{{ prefix }}-shape" cx="100" cy="100" r="62"/></defs>
   <g>
     <use href="#{{ prefix }}-shape" fill="#E8EAF1" stroke="#E8EAF1" stroke-width="22" stroke-linejoin="round" transform="translate(3 5)"/>
     <use href="#{{ prefix }}-shape" fill="#fff" stroke="#fff" stroke-width="22" stroke-linejoin="round"/>
     <use href="#{{ prefix }}-shape" fill="#FFC247"/>
   </g>
-  <g transform="translate(4 -2)" fill="none" stroke="#1F2A44" stroke-width="7" stroke-linecap="round" stroke-linejoin="round">
-    <path d="M74 94q10 8 20 0M108 94q10 8 20 0M91 120q10 7 20 0"/>
+  <g data-rejoy-eyes data-max-offset="8">
+    <circle cx="83" cy="94" r="6.5" fill="#1F2A44"/>
+    <circle cx="85" cy="92" r="1.8" fill="#FFF6E9"/>
+    <circle cx="117" cy="94" r="6.5" fill="#1F2A44"/>
+    <circle cx="119" cy="92" r="1.8" fill="#FFF6E9"/>
+  </g>
+  <g data-rejoy-mouth fill="none" stroke="#1F2A44" stroke-width="7" stroke-linecap="round" stroke-linejoin="round">
+    <path d="M90 119q10 8 20 0"/>
   </g>
 </svg>
 {%- endmacro %}
 
-{% macro sprout_proud(size=84, prefix="sproutp") -%}
-<svg width="{{ size }}" height="{{ size }}" viewBox="0 0 200 200" aria-hidden="true" focusable="false">
+{% macro sprout_proud(size=84, prefix="sproutp", tilt=0) -%}
+<svg data-rejoy-character data-base-tilt="{{ tilt }}" class="cursor-pointer select-none" width="{{ size }}" height="{{ size }}" viewBox="0 0 200 200" aria-hidden="true" focusable="false">
   <defs><path id="{{ prefix }}-shape" d="M48 154C48 86 88 48 152 48C152 114 114 154 48 154Z"/></defs>
   <g>
     <use href="#{{ prefix }}-shape" fill="#E8EAF1" stroke="#E8EAF1" stroke-width="22" stroke-linejoin="round" transform="translate(3 5)"/>
     <use href="#{{ prefix }}-shape" fill="#fff" stroke="#fff" stroke-width="22" stroke-linejoin="round"/>
     <use href="#{{ prefix }}-shape" fill="#3CC796" stroke="#3CC796" stroke-width="10" stroke-linejoin="round"/>
   </g>
-  <g transform="translate(-2 0)" fill="none" stroke="#1F2A44" stroke-width="7" stroke-linecap="round" stroke-linejoin="round">
-    <circle cx="86" cy="96" r="5.5" fill="#1F2A44" stroke="none"/>
-    <path d="M108 100q10 -10 20 0M88 120q16 16 32 0"/>
+  <g data-rejoy-eyes data-max-offset="8">
+    <circle cx="86" cy="96" r="6.8" fill="#1F2A44"/>
+    <circle cx="88" cy="94" r="2" fill="#FFF6E9"/>
+    <circle cx="118" cy="96" r="6.8" fill="#1F2A44"/>
+    <circle cx="120" cy="94" r="2" fill="#FFF6E9"/>
+  </g>
+  <g data-rejoy-mouth fill="none" stroke="#1F2A44" stroke-width="7" stroke-linecap="round" stroke-linejoin="round">
+    <path d="M86 119q16 15 32 0"/>
   </g>
 </svg>
 {%- endmacro %}
 
-{% macro puff_calm(size=84, prefix="puffc") -%}
-<svg width="{{ size }}" height="{{ size }}" viewBox="0 0 200 200" aria-hidden="true" focusable="false">
+{% macro puff_calm(size=84, prefix="puffc", tilt=0) -%}
+<svg data-rejoy-character data-base-tilt="{{ tilt }}" class="cursor-pointer select-none" width="{{ size }}" height="{{ size }}" viewBox="0 0 200 200" aria-hidden="true" focusable="false">
   <defs><circle id="{{ prefix }}-shape" cx="100" cy="100" r="62"/></defs>
   <g>
     <use href="#{{ prefix }}-shape" fill="#E8EAF1" stroke="#E8EAF1" stroke-width="22" stroke-linejoin="round" transform="translate(3 5)"/>
     <use href="#{{ prefix }}-shape" fill="#fff" stroke="#fff" stroke-width="22" stroke-linejoin="round"/>
     <use href="#{{ prefix }}-shape" fill="#8ACBF7"/>
   </g>
-  <g transform="translate(2 0)" fill="none" stroke="#1F2A44" stroke-width="7" stroke-linecap="round" stroke-linejoin="round">
-    <path d="M74 94q10 8 20 0M108 94q10 8 20 0M91 120q10 7 20 0"/>
+  <g data-rejoy-eyes data-max-offset="8">
+    <circle cx="84" cy="94" r="6.5" fill="#1F2A44"/>
+    <circle cx="86" cy="92" r="2" fill="#FFF6E9"/>
+    <circle cx="118" cy="94" r="6.5" fill="#1F2A44"/>
+    <circle cx="120" cy="92" r="2" fill="#FFF6E9"/>
+  </g>
+  <g data-rejoy-mouth fill="none" stroke="#1F2A44" stroke-width="7" stroke-linecap="round" stroke-linejoin="round">
+    <path d="M91 120q10 7 20 0"/>
+  </g>
+</svg>
+{%- endmacro %}
+
+{% macro bounce_pumped(size=84, prefix="bouncep", tilt=-8) -%}
+<svg data-rejoy-character data-base-tilt="{{ tilt }}" class="cursor-pointer select-none" width="{{ size }}" height="{{ size }}" viewBox="0 0 200 200" aria-hidden="true" focusable="false">
+  <defs><rect id="{{ prefix }}-shape" x="42" y="42" width="116" height="116" rx="38"/></defs>
+  <g>
+    <use href="#{{ prefix }}-shape" fill="#E8EAF1" stroke="#E8EAF1" stroke-width="22" stroke-linejoin="round" transform="translate(3 5)"/>
+    <use href="#{{ prefix }}-shape" fill="#fff" stroke="#fff" stroke-width="22" stroke-linejoin="round"/>
+    <use href="#{{ prefix }}-shape" fill="#FF8468"/>
+  </g>
+  <g data-rejoy-eyes data-max-offset="8">
+    <circle cx="84" cy="94" r="6.8" fill="#1F2A44"/>
+    <circle cx="86" cy="92" r="2" fill="#FFF6E9"/>
+    <circle cx="118" cy="94" r="6.8" fill="#1F2A44"/>
+    <circle cx="120" cy="92" r="2" fill="#FFF6E9"/>
+  </g>
+  <g data-rejoy-mouth fill="none" stroke="#1F2A44" stroke-width="7" stroke-linecap="round" stroke-linejoin="round">
+    <path d="M80 114q21 22 42 0"/>
   </g>
 </svg>
 {%- endmacro %}
