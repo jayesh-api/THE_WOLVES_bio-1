@@ -825,7 +825,7 @@ def answer_app_assistant(
 
     client = llm_client
     if client is None and settings.gemini_api_key:
-        client = GeminiClient(timeout_s=15.0)
+        client = GeminiClient(timeout_s=30.0)
 
     if client is None:
         return {
@@ -903,7 +903,7 @@ def process_voice_audio(
 
     client = llm_client
     if client is None and settings.gemini_api_key:
-        client = GeminiClient(timeout_s=15.0)
+        client = GeminiClient(timeout_s=30.0)
     if client is None:
         raise HTTPException(status_code=503, detail="Gemini audio requires GEMINI_API_KEY.")
 

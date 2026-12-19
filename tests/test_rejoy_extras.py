@@ -243,9 +243,9 @@ def test_vercel_entrypoint_and_serverless_sqlite_path(monkeypatch) -> None:
     monkeypatch.setenv("VERCEL", "1")
     assert Settings().database_url == "sqlite:////tmp/rehabtrack.db"
 
-    import api.index as vercel_entry
+    from app.main import app as vercel_entry_app
 
-    assert vercel_entry.app.title == "Rejoy"
+    assert vercel_entry_app.title == "Rejoy"
 
 
 
