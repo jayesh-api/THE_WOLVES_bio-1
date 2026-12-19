@@ -1,0 +1,107 @@
+timezone: Asia/Kolkata
+day_end_hour: 22
+gap_escalation_hours: 24
+max_reminders_per_patient_per_day: 1
+max_report_chars: 1000
+max_reps: 100
+
+rules:
+  discomfort:
+    label: Discomfort reported
+    priority: high
+    immediate_escalation: true
+    suppress_reminder: true
+    topic: discomfort
+    description: Any patient report or clarification indicating pain or discomfort opens a high-priority review flag immediately and suppresses reminders for that session.
+  safety_keyword:
+    label: Red-flag symptom phrase
+    priority: high
+    immediate_escalation: true
+    suppress_reminder: true
+    show_emergency_banner: true
+    topic: red_flag
+    description: Red-flag phrases trigger an immediate high-priority flag and display a fixed emergency banner. No diagnosis or medical advice is given.
+  conflict:
+    label: Conflicting records
+    priority: medium
+    immediate_escalation: true
+    description: Conflicting evidence for the same session keeps the less complete value, opens a medium-priority flag, and asks one clarification question.
+  unresolved_gap:
+    label: Unresolved gap after 24h
+    priority: medium
+    immediate_escalation: false
+    escalation_hours: 24
+    description: An unconfirmed past session stays awaiting clarification; if unanswered after 24 simulated hours, it escalates to a medium-priority flag.
+  repeated_incomplete:
+    label: Repeated incomplete sessions
+    priority: medium
+    consecutive_count: 2
+    description: Two consecutive incomplete (partial or confirmed not done) sessions open a medium-priority clinician review flag.
+  plan_change_request:
+    label: Plan-change request
+    priority: medium
+    immediate_escalation: true
+    description: Any patient request to change exercises, reps, or equipment is flagged for clinician review. The agent never edits planned_sessions.
+  equipment_deviation:
+    label: Equipment deviation
+    priority: info
+    flag: false
+    description: Using different equipment than prescribed is shown as an informational chip only and never opens a flag on its own.
+
+red_flag_phrases:
+  - chest pain
+  - trouble breathing
+  - difficulty breathing
+  - shortness of breath
+  - fainting
+  - passed out
+  - severe pain
+
+emergency_banner_text: "Please contact your clinic or local emergency services now."
+
+discomfort_keywords:
+  - discomfort
+  - pain
+  - painful
+  - hurt
+  - hurts
+  - hurting
+  - ache
+  - aching
+  - sore
+  - soreness
+  - sharp
+  - swelling
+  - swollen
+  - dizzy
+  - dizziness
+  - cramp
+  - strain
+  - uncomfortable
+  - stopped because
+
+plan_change_keywords:
+  - change exercise
+  - change my exercise
+  - change reps
+  - reduce reps
+  - lower reps
+  - fewer reps
+  - increase reps
+  - change equipment
+  - different exercise
+  - switch exercise
+  - modify plan
+  - update my plan
+  - change the plan
+  - too hard
+  - too heavy
+  - lighter weight
+  - lighter dumbbell
+
+clarification_options:
+  - "I did it, forgot to log it"
+  - "I did part of it"
+  - "I did not do it"
+  - "I stopped because of discomfort"
+  - "Not sure"

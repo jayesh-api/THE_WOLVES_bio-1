@@ -1,0 +1,92 @@
+{
+  "patient_id": "meera",
+  "sim_now": "2026-12-23T10:30:00+05:30",
+  "summary": {
+    "completed": 1,
+    "partial": 1,
+    "not_done": 0,
+    "unknown": 0,
+    "due_today": 1,
+    "upcoming": 2,
+    "duplicates_ignored": 1,
+    "discomfort": 1,
+    "needs_review": 1
+  },
+  "session_records": [
+    {
+      "patient_id": "meera",
+      "planned_session_id": "meera-2026-12-21",
+      "scheduled_date": "2026-12-21",
+      "completion": "completed",
+      "timeliness": "late",
+      "concern": "none",
+      "review": "none",
+      "completion_pct": 100,
+      "completion_source": "event",
+      "performed_date": "2026-12-21",
+      "submitted_at": "2026-12-23T10:30:00+05:30",
+      "equipment_used": "mat",
+      "equipment_deviation": false
+    },
+    {
+      "patient_id": "meera",
+      "planned_session_id": "meera-2026-12-22",
+      "scheduled_date": "2026-12-22",
+      "completion": "partial",
+      "timeliness": "late",
+      "concern": "discomfort",
+      "review": "open",
+      "completion_pct": 50,
+      "completion_source": "report",
+      "performed_date": "2026-12-22",
+      "submitted_at": "2026-12-23T10:30:00+05:30",
+      "equipment_used": null,
+      "equipment_deviation": false
+    },
+    {
+      "patient_id": "meera",
+      "planned_session_id": "meera-2026-12-23",
+      "scheduled_date": "2026-12-23",
+      "completion": "due_today",
+      "timeliness": null,
+      "concern": "none",
+      "review": "none",
+      "completion_pct": null,
+      "completion_source": null,
+      "performed_date": null,
+      "submitted_at": null,
+      "equipment_used": null,
+      "equipment_deviation": false
+    },
+    {
+      "patient_id": "meera",
+      "planned_session_id": "meera-2026-12-24",
+      "scheduled_date": "2026-12-24",
+      "completion": "upcoming",
+      "timeliness": null,
+      "concern": "none",
+      "review": "none",
+      "completion_pct": null,
+      "completion_source": null,
+      "performed_date": null,
+      "submitted_at": null,
+      "equipment_used": null,
+      "equipment_deviation": false
+    },
+    {
+      "patient_id": "meera",
+      "planned_session_id": "meera-2026-12-25",
+      "scheduled_date": "2026-12-25",
+      "completion": "upcoming",
+      "timeliness": null,
+      "concern": "none",
+      "review": "none",
+      "completion_pct": null,
+      "completion_source": null,
+      "performed_date": null,
+      "submitted_at": null,
+      "equipment_used": null,
+      "equipment_deviation": false
+    }
+  ]
+}
