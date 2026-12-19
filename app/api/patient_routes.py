@@ -358,6 +358,11 @@ def post_patient_log_form(
             if body.completed_reps is not None and body.selected_completion != "not_done":
                 combined_text += f" ({body.completed_reps} reps)"
 
+        explicit_eq = (
+            body.equipment_used.strip()
+            if body.equipment_used and body.equipment_used.strip() and body.selected_completion != "not_done"
+            else None
+        )
         report_res = on_report(
             db,
             patient_id=patient_id,
@@ -365,6 +370,7 @@ def post_patient_log_form(
             original_text=combined_text,
             now=now_dt,
             performed_date=body.performed_date,
+            equipment_used=explicit_eq,
         )
         if report_res["rejected"]:
             raise HTTPException(status_code=422, detail=report_res["error"])

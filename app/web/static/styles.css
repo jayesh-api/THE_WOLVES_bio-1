@@ -235,6 +235,47 @@ h2 {
   box-shadow: var(--pop-down);
 }
 
+.card-lift {
+  transition: transform var(--dur-press) var(--ease-calm), box-shadow var(--dur-press) var(--ease-calm), border-color var(--dur-press) var(--ease-calm);
+}
+.card-lift:hover {
+  transform: translate(-2px, -2px);
+  box-shadow: 6px 6px 0 0 var(--ink);
+}
+.card-lift:active {
+  transform: translate(2px, 2px);
+  box-shadow: 2px 2px 0 0 var(--ink);
+}
+
+/* Rejoy decorative shapes */
+.rejoy-pebble {
+  border-radius: 28%;
+}
+.rejoy-petal {
+  border-radius: 6px 100% 6px 100%;
+}
+.rejoy-arch {
+  border-radius: 999px 999px 16px 16px;
+}
+.rejoy-dots {
+  display: inline-flex;
+  align-items: center;
+  gap: 10px;
+}
+.rejoy-dots span {
+  width: 10px;
+  height: 10px;
+  border-radius: 999px;
+  display: inline-block;
+}
+.rejoy-phone-frame {
+  max-width: 430px;
+  border: 2px solid var(--ink);
+  border-radius: 36px;
+  background: var(--oat);
+  box-shadow: 8px 8px 0 0 var(--mist);
+}
+
 .btn--secondary {
   background: var(--white);
   color: var(--ink);

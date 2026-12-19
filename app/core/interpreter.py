@@ -176,6 +176,7 @@ def interpret_report_rules(
     scheduled_date: str,
     now: datetime,
     explicit_performed_date: str | None = None,
+    explicit_equipment: str | None = None,
 ) -> ReportExtraction:
     """Deterministic fallback interpreter for patient report free text."""
     low = text.lower().strip()
@@ -183,7 +184,8 @@ def interpret_report_rules(
     red_flag = len(matched_rf) > 0
     discomfort = red_flag or detect_discomfort_keywords(text)
     wants_plan_change = detect_plan_change_keywords(text)
-    equipment = _extract_equipment(low)
+    cleaned_explicit_eq = explicit_equipment.strip() if isinstance(explicit_equipment, str) and explicit_equipment.strip() else None
+    equipment = cleaned_explicit_eq or _extract_equipment(low)
     perf_date = resolve_performed_date(text, scheduled_date, now, explicit_performed_date)
 
     reps: int | None = None
@@ -330,6 +332,7 @@ def interpret_report(
     scheduled_date: str,
     now: datetime,
     explicit_performed_date: str | None = None,
+    explicit_equipment: str | None = None,
     llm_client: LLMClient | None = None,
 ) -> tuple[ReportExtraction, Literal["llm", "rules"]]:
     """Structure a patient report via LLM if available, with strict schema validation and deterministic fallback."""
@@ -339,6 +342,7 @@ def interpret_report(
         scheduled_date=scheduled_date,
         now=now,
         explicit_performed_date=explicit_performed_date,
+        explicit_equipment=explicit_equipment,
     )
 
     client = llm_client
@@ -377,7 +381,11 @@ def interpret_report(
 
     merged_pct = llm_schema.pct if llm_schema.pct is not None else rules_ext.pct
     merged_reps = llm_schema.reps if llm_schema.reps is not None else rules_ext.reps
-    merged_equipment = llm_schema.equipment or rules_ext.equipment
+    merged_equipment = (
+        explicit_equipment.strip()
+        if isinstance(explicit_equipment, str) and explicit_equipment.strip()
+        else (llm_schema.equipment or rules_ext.equipment)
+    )
 
     combined = ReportExtraction(
         completion=merged_completion,

@@ -1,7 +1,7 @@
 {% extends "base.html" %}
-{% from "_macros.html" import brand_lockup %}
+{% from "_macros.html" import brand_lockup, five_dots %}
 
-{% block title %}RehabTrack — Clinician Dashboard{% endblock %}
+{% block title %}Rejoy — Clinician Dashboard{% endblock %}
 
 {% block body %}
 <div
@@ -13,7 +13,7 @@
     <!-- Top Header -->
     <header class="flex flex-wrap items-center justify-between gap-3 pb-4 mb-6 border-b-2 border-mist">
       <div class="flex items-center gap-3">
-        <a href="/{% if not demo_mode %}?demo=0{% endif %}" class="inline-flex items-center rounded-md" aria-label="RehabTrack home">
+        <a href="/{% if not demo_mode %}?demo=0{% endif %}" class="inline-flex items-center rounded-md" aria-label="rejoy home">
           {{ brand_lockup() }}
         </a>
         <span class="text-small text-slate">·</span>
@@ -121,11 +121,13 @@
 
             <!-- Agent Summary Card -->
             <section class="agent-card space-y-2" aria-label="Agent summary">
-              <div class="flex items-center gap-2">
-                <svg width="22" height="22" viewBox="0 0 200 200" aria-hidden="true">
-                  <path d="M24 118H64C76 118 80 60 98 60C118 60 112 150 132 150C146 150 148 100 160 98" fill="none" stroke="#0E6B54" stroke-width="18" stroke-linecap="round" stroke-linejoin="round"/>
-                  <circle cx="164" cy="96" r="22" fill="#FFC247"/>
-                </svg>
+              <div class="flex items-center gap-2.5">
+                <span class="w-8 h-8 rejoy-pebble bg-coral-soft flex items-center justify-center flex-none" aria-hidden="true">
+                  <svg width="20" height="20" viewBox="0 0 200 200">
+                    <path d="M36 150C30 92 94 52 126 86C150 112 106 148 86 118C70 92 108 62 152 58" fill="none" stroke="#FF8468" stroke-width="20" stroke-linecap="round" stroke-linejoin="round"/>
+                    <circle cx="156" cy="56" r="24" fill="#FFC247"/>
+                  </svg>
+                </span>
                 <h2 class="font-display font-semibold text-h2 text-ink">Agent summary</h2>
               </div>
               <p class="text-body text-ink" x-text="selected.agent_summary"></p>
@@ -501,16 +503,16 @@
                 </div>
               </section>
 
-              <!-- Without vs With RehabTrack (5 cols) -->
-              <section aria-label="Without vs With RehabTrack" class="lg:col-span-5 bg-white rounded-card p-5 space-y-4">
-                <h2 class="font-display font-semibold text-h2 text-ink">Without vs With RehabTrack</h2>
+              <!-- Without vs With Rejoy (5 cols) -->
+              <section aria-label="Without vs With Rejoy" class="lg:col-span-5 bg-white rounded-card p-5 space-y-4">
+                <h2 class="font-display font-semibold text-h2 text-ink">Without vs With Rejoy</h2>
 
                 <div class="grid grid-cols-2 gap-3 text-center">
                   <div class="bg-mist rounded-md p-3">
                     <p class="text-caption font-semibold text-slate">A naive tracker</p>
                   </div>
                   <div class="bg-oat rounded-md p-3">
-                    <p class="text-caption font-semibold text-ink">RehabTrack</p>
+                    <p class="text-caption font-semibold text-ink">Rejoy</p>
                   </div>
                 </div>
 
@@ -644,8 +646,9 @@
       </section>
     </main>
 
-    <footer class="mt-8 pt-4 border-t-2 border-mist text-center text-caption text-slate">
-      Simulated data. Not a medical device.
+    <footer class="mt-8 pt-4 border-t-2 border-mist flex flex-col items-center gap-3 text-center text-caption text-slate">
+      {{ five_dots() }}
+      <span>Simulated data. Not a medical device.</span>
     </footer>
   </div>
 

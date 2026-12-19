@@ -41,6 +41,7 @@ class AgentState(TypedDict, total=False):
     payload: dict[str, Any] | None
     original_text: str | None
     performed_date: str | None
+    equipment_used: str | None
     clarification_id: int | None
     answer: str | None
     rejected: bool
@@ -251,6 +252,7 @@ def _build_graph(db: Session, llm_client: LLMClient | None = None):
             scheduled_date=planned.scheduled_date if planned else now_dt.date().isoformat(),
             now=now_dt,
             explicit_performed_date=state.get("performed_date"),
+            explicit_equipment=state.get("equipment_used"),
             llm_client=llm_client,
         )
         return {
@@ -661,6 +663,7 @@ def on_report(
     original_text: str,
     now: datetime,
     performed_date: str | None = None,
+    equipment_used: str | None = None,
     llm_client: LLMClient | None = None,
 ) -> dict[str, Any]:
     """LangGraph entry point for patient free-text reports."""
@@ -672,6 +675,7 @@ def on_report(
             "planned_session_id": planned_session_id,
             "original_text": original_text,
             "performed_date": performed_date,
+            "equipment_used": equipment_used,
             "now_str": format_dt(parse_dt(now)),
             "node_path": [],
         }

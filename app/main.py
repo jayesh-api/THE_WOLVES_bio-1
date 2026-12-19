@@ -29,7 +29,7 @@ async def lifespan(_: FastAPI):
 
 
 def create_app() -> FastAPI:
-    application = FastAPI(title="RehabTrack", lifespan=lifespan)
+    application = FastAPI(title="Rejoy", lifespan=lifespan)
 
     @application.get("/health")
     def health() -> dict[str, str]:

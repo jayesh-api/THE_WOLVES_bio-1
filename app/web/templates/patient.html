@@ -1,7 +1,7 @@
 {% extends "base.html" %}
-{% from "_macros.html" import brand_lockup, sol_calm, safety_panel %}
+{% from "_macros.html" import brand_lockup, five_dots, puff_calm, sol_calm, sprout_proud %}
 
-{% block title %}RehabTrack — {{ initial.patient.name }}{% endblock %}
+{% block title %}Rejoy — {{ initial.patient.name }}{% endblock %}
 
 {% block body %}
 <div
@@ -9,14 +9,43 @@
   x-init="init()"
   class="min-h-screen flex flex-col"
 >
-  <main id="main-content" class="flex-1 w-full max-w-[430px] mx-auto px-4 pt-4 pb-28">
-    <!-- Header (scrolls away, not sticky) -->
+  <main
+    id="main-content"
+    class="flex-1 w-full mx-auto transition-all"
+    :class="isDesktopLayout() ? 'max-w-[1160px] px-4 lg:px-6 pt-5 pb-12' : (isDesktopPhonePreview() ? 'max-w-[430px] my-6 p-4 rejoy-phone-frame pb-4 relative overflow-hidden' : 'max-w-[430px] px-4 pt-4 pb-28')"
+  >
+    <!-- Top Bar -->
     <header class="mb-6">
-      <div class="flex flex-wrap items-center justify-between gap-2 mb-4">
-        <a href="/{% if not demo_mode %}?demo=0{% endif %}" class="inline-flex items-center rounded-md focus-visible:outline-sky-ink" aria-label="RehabTrack home">
+      <div class="flex flex-wrap items-center justify-between gap-2 pb-4 border-b-2 border-mist mb-4">
+        <a href="/{% if not demo_mode %}?demo=0{% endif %}" class="inline-flex items-center rounded-md focus-visible:outline-sky-ink" aria-label="rejoy home">
           {{ brand_lockup() }}
         </a>
+
         <div class="flex flex-wrap items-center gap-2">
+          <!-- Desktop / Phone preview toggle (visible on lg screens 1024px+) -->
+          <div class="hidden lg:inline-flex items-center bg-white border-2 border-mist rounded-full p-0.5" role="group" aria-label="Preview layout">
+            <button
+              type="button"
+              @click="setPreviewMode('desktop')"
+              :aria-pressed="previewMode === 'desktop'"
+              class="min-h-[38px] px-3 rounded-full text-caption font-semibold inline-flex items-center gap-1.5 transition-colors"
+              :class="previewMode === 'desktop' ? 'bg-ink text-oat on-ink' : 'text-slate'"
+            >
+              <svg class="w-3.5 h-3.5" aria-hidden="true"><use href="#i-monitor"/></svg>
+              <span>Desktop</span>
+            </button>
+            <button
+              type="button"
+              @click="setPreviewMode('phone')"
+              :aria-pressed="previewMode === 'phone'"
+              class="min-h-[38px] px-3 rounded-full text-caption font-semibold inline-flex items-center gap-1.5 transition-colors"
+              :class="previewMode === 'phone' ? 'bg-ink text-oat on-ink' : 'text-slate'"
+            >
+              <svg class="w-3.5 h-3.5" aria-hidden="true"><use href="#i-smartphone"/></svg>
+              <span>Phone</span>
+            </button>
+          </div>
+
           {% if demo_mode %}
           <span class="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full bg-white border-2 border-mist text-caption text-slate">
             <svg class="w-3.5 h-3.5 flex-none" aria-hidden="true"><use href="#i-clock"/></svg>
@@ -28,477 +57,747 @@
         </div>
       </div>
 
-      <h1 class="text-h1 font-display font-semibold text-ink" x-text="greetingText()">Hello, {{ initial.patient.name }}</h1>
-      <p class="text-small text-slate mt-1">
-        Appointment in <span x-text="data.patient.days_until_appointment"></span> days
-      </p>
+      <!-- Mobile / Phone Header Summary (shown when not in desktop split layout) -->
+      <div x-show="!isDesktopLayout()">
+        <h1 class="text-h1 font-display font-semibold text-ink" x-text="greetingText()">Hello, {{ initial.patient.name }}</h1>
+        <p class="text-small text-slate mt-1">
+          Appointment in <span x-text="data.patient.days_until_appointment"></span> days
+        </p>
 
-      <!-- 5-segment Progress Ring -->
-      <div class="mt-4 bg-white rounded-lg p-4 flex items-center gap-4">
-        <div
-          class="relative w-24 h-24 flex-none flex items-center justify-center"
-          role="img"
-          :aria-label="`${data.summary.completed} of ${data.summary.total_sessions} sessions confirmed complete`"
-        >
-          <svg class="w-24 h-24 -rotate-90" viewBox="0 0 100 100" aria-hidden="true">
-            <template x-for="(seg, idx) in ringSegments()" :key="idx">
-              <circle
-                cx="50"
-                cy="50"
-                r="40"
-                fill="none"
-                stroke-width="10"
-                stroke-linecap="round"
-                :stroke="seg.filled ? '#0E6B54' : '#E8EAF1'"
-                :stroke-dasharray="`${seg.arc} 251.33`"
-                :stroke-dashoffset="-seg.offset"
-              />
-            </template>
-          </svg>
-          <span class="absolute font-display font-semibold text-h1 text-ink tabular-nums" x-text="`${data.summary.completed}/${data.summary.total_sessions}`"></span>
-        </div>
-        <div>
-          <p class="text-body font-semibold text-ink leading-snug">
-            <span x-text="data.summary.completed"></span> of <span x-text="data.summary.total_sessions"></span> sessions confirmed complete
-          </p>
-          <p class="text-small text-slate mt-1">
-            Completion shows adherence, not recovery. Your clinician reviews your progress.
-          </p>
+        <!-- 5-segment Progress Ring + Rhythm Dots -->
+        <div class="mt-4 bg-white rounded-lg p-4 relative overflow-hidden">
+          <div class="flex items-center gap-4">
+            <div
+              class="relative w-24 h-24 flex-none flex items-center justify-center"
+              role="img"
+              :aria-label="`${data.summary.completed} of ${data.summary.total_sessions} sessions confirmed complete`"
+            >
+              <svg class="w-24 h-24 -rotate-90" viewBox="0 0 100 100" aria-hidden="true">
+                <template x-for="(seg, idx) in ringSegments()" :key="idx">
+                  <circle
+                    cx="50"
+                    cy="50"
+                    r="40"
+                    fill="none"
+                    stroke-width="10"
+                    stroke-linecap="round"
+                    :stroke="seg.filled ? '#0E6B54' : '#E8EAF1'"
+                    :stroke-dasharray="`${seg.arc} 251.33`"
+                    :stroke-dashoffset="-seg.offset"
+                  />
+                </template>
+              </svg>
+              <span class="absolute font-display font-semibold text-h1 text-ink tabular-nums" x-text="`${data.summary.completed}/${data.summary.total_sessions}`"></span>
+            </div>
+            <div class="min-w-0 flex-1">
+              <p class="text-body font-semibold text-ink leading-snug">
+                <span x-text="data.summary.completed"></span> of <span x-text="data.summary.total_sessions"></span> sessions confirmed complete
+              </p>
+              <p class="text-small text-slate mt-1">
+                Completion shows adherence, not recovery. Your clinician reviews your progress.
+              </p>
+            </div>
+          </div>
+
+          <!-- Weekly Rhythm Strip -->
+          <div class="mt-3 pt-3 border-t-2 border-mist flex items-center justify-between gap-2">
+            <span class="text-caption font-semibold text-slate">This week</span>
+            <div class="flex items-center gap-2">
+              <template x-for="sess in data.sessions" :key="'mr-' + sess.planned_session_id">
+                <div class="flex flex-col items-center gap-0.5">
+                  <span class="w-6 h-6 rounded-full flex items-center justify-center" :class="rhythmDotClass(sess)">
+                    <svg x-show="rhythmDotIcon(sess)" class="w-3.5 h-3.5" aria-hidden="true"><use :href="`#i-${rhythmDotIcon(sess)}`"/></svg>
+                  </span>
+                  <span class="text-[10px] leading-none text-slate" x-text="shortWeekday(sess.scheduled_date)"></span>
+                </div>
+              </template>
+            </div>
+          </div>
         </div>
       </div>
     </header>
 
-    <!-- Fixed Red-flag Safety Panel (pinned while active) -->
-    <template x-if="data.red_flag_active && (tab === 'plan' || tab === 'updates')">
-      <div class="mb-4">
-        <section role="alert" class="bg-ink text-oat rounded-xl p-6 flex items-start gap-4 on-ink" tabindex="-1">
-          <svg class="w-6 h-6 text-oat flex-none mt-0.5" aria-hidden="true"><use href="#i-triangle-alert"/></svg>
-          <h2 class="font-display font-semibold text-h2 text-oat" x-text="data.red_flag_banner"></h2>
-        </section>
-      </div>
-    </template>
+    <!-- Main Layout Grid (12 cols on Desktop mode, single col on Mobile/Phone mode) -->
+    <div :class="isDesktopLayout() ? 'grid grid-cols-12 gap-6 items-start' : ''">
+      <!-- DESKTOP LEFT SIDEBAR (5 cols, visible only in Desktop layout) -->
+      <aside x-show="isDesktopLayout()" x-cloak class="col-span-5 space-y-5 sticky top-5" aria-label="Recovery summary">
+        <div class="bg-white rounded-lg p-5 relative overflow-hidden space-y-4">
+          <!-- Subtle Rejoy corner shape + Sprout sticker when calm (no discomfort/red-flag) -->
+          <div class="flex items-start justify-between gap-3">
+            <div>
+              <span class="inline-flex items-center gap-1.5 px-3 py-1 rounded-full bg-leaf-soft text-caption font-semibold text-ink mb-2">
+                <svg class="w-3.5 h-3.5 text-leaf-ink" aria-hidden="true"><use href="#i-calendar"/></svg>
+                <span>Appointment in <span x-text="data.patient.days_until_appointment"></span> days</span>
+              </span>
+              <h1 class="text-h1 font-display font-semibold text-ink" x-text="greetingText()">Hello, {{ initial.patient.name }}</h1>
+            </div>
+            <div x-show="!data.red_flag_active && data.summary.discomfort === 0" class="flex-none -mt-1">
+              {{ sprout_proud(64, "desktop-sprout") }}
+            </div>
+          </div>
 
-    <!-- TAB 1: PLAN -->
-    <section x-show="tab === 'plan'" x-cloak aria-label="Weekly plan">
-      <div class="flex items-center justify-between mb-3">
-        <h2 class="font-display font-semibold text-h2 text-ink">Your week</h2>
-        <span class="text-caption text-slate">Mon 21 – Fri 25 Dec</span>
-      </div>
-
-      <!-- Loading state -->
-      <div x-show="loading" aria-busy="true" class="space-y-3">
-        <p class="text-small text-slate">Loading your week…</p>
-        <div class="h-24 bg-mist rounded-lg"></div>
-        <div class="h-24 bg-mist rounded-lg"></div>
-      </div>
-
-      <!-- Error state -->
-      <div x-show="!loading && loadError" class="bg-coral-soft border-2 border-coral-ink rounded-lg p-4 space-y-3" role="alert">
-        <p class="text-body text-ink">We couldn't load your plan. Check your connection and try again.</p>
-        <button type="button" @click="refreshWeek()" class="btn btn--secondary">Try again</button>
-      </div>
-
-      <!-- Empty state -->
-      <div x-show="!loading && !loadError && data.sessions.length === 0" class="bg-white rounded-lg p-6 text-center space-y-3">
-        <div class="flex justify-center">{{ sol_calm(96, "plan-empty-sol") }}</div>
-        <p class="text-body text-ink">No plan is set up yet. Your clinic will add one.</p>
-      </div>
-
-      <!-- Day cards -->
-      <ol x-show="!loading && !loadError && data.sessions.length > 0" class="space-y-3 list-none p-0 m-0">
-        <template x-for="sess in data.sessions" :key="sess.planned_session_id">
-          <li>
-            <button
-              type="button"
-              @click="openSessionDetail(sess)"
-              class="w-full text-left bg-white rounded-lg p-4 transition-transform active:scale-[0.98]"
-              :class="isToday(sess.scheduled_date) ? 'border-2 border-ink' : 'border-2 border-transparent'"
+          <!-- Progress Ring -->
+          <div class="bg-oat rounded-md p-4 flex items-center gap-4">
+            <div
+              class="relative w-24 h-24 flex-none flex items-center justify-center"
+              role="img"
+              :aria-label="`${data.summary.completed} of ${data.summary.total_sessions} sessions confirmed complete`"
             >
-              <!-- Compact upcoming row -->
-              <template x-if="sess.completion === 'upcoming' && !isToday(sess.scheduled_date)">
-                <div class="flex items-center justify-between gap-2">
-                  <div>
-                    <span class="text-body font-semibold text-ink" x-text="formatDayHeader(sess.scheduled_date)"></span>
-                    <span class="text-small text-slate"> · <span x-text="shortExercise(sess.exercise_name)"></span></span>
-                  </div>
-                  <span class="chip chip--upcoming">
-                    <svg aria-hidden="true"><use href="#i-calendar"/></svg>
-                    <span>Upcoming</span>
+              <svg class="w-24 h-24 -rotate-90" viewBox="0 0 100 100" aria-hidden="true">
+                <template x-for="(seg, idx) in ringSegments()" :key="'d-' + idx">
+                  <circle
+                    cx="50"
+                    cy="50"
+                    r="40"
+                    fill="none"
+                    stroke-width="10"
+                    stroke-linecap="round"
+                    :stroke="seg.filled ? '#0E6B54' : '#E8EAF1'"
+                    :stroke-dasharray="`${seg.arc} 251.33`"
+                    :stroke-dashoffset="-seg.offset"
+                  />
+                </template>
+              </svg>
+              <span class="absolute font-display font-semibold text-h1 text-ink tabular-nums" x-text="`${data.summary.completed}/${data.summary.total_sessions}`"></span>
+            </div>
+            <div class="min-w-0">
+              <p class="text-body font-semibold text-ink leading-snug">
+                <span x-text="data.summary.completed"></span> of <span x-text="data.summary.total_sessions"></span> sessions confirmed complete
+              </p>
+              <p class="text-small text-slate mt-1">
+                Completion shows adherence, not recovery. Your clinician reviews your progress.
+              </p>
+            </div>
+          </div>
+
+          <!-- Weekly Rhythm Strip -->
+          <div class="pt-1">
+            <div class="flex items-center justify-between mb-2">
+              <span class="text-small font-semibold text-ink">Weekly rhythm</span>
+              <span class="text-caption text-slate">Mon 21 – Fri 25 Dec</span>
+            </div>
+            <div class="grid grid-cols-5 gap-2">
+              <template x-for="sess in data.sessions" :key="'dr-' + sess.planned_session_id">
+                <button
+                  type="button"
+                  @click="openSessionDetail(sess)"
+                  class="bg-oat/70 hover:bg-oat rounded-md p-2 flex flex-col items-center gap-1 transition-transform active:scale-[0.98]"
+                >
+                  <span class="w-8 h-8 rounded-full flex items-center justify-center" :class="rhythmDotClass(sess)">
+                    <svg x-show="rhythmDotIcon(sess)" class="w-4 h-4" aria-hidden="true"><use :href="`#i-${rhythmDotIcon(sess)}`"/></svg>
                   </span>
+                  <span class="text-caption font-semibold text-ink" x-text="shortWeekday(sess.scheduled_date)"></span>
+                </button>
+              </template>
+            </div>
+          </div>
+
+          <!-- Quick shortcut row -->
+          <div class="flex gap-2 pt-1">
+            <button type="button" @click="switchTab('log')" class="btn btn--primary flex-1 min-h-[48px]">
+              <svg class="w-4 h-4" aria-hidden="true"><use href="#i-square-pen"/></svg>
+              <span>Log a session</span>
+            </button>
+            <button
+              x-show="pendingClarifications().length > 0"
+              type="button"
+              @click="switchTab('updates')"
+              class="btn btn--secondary min-h-[48px]"
+            >
+              <span>Answer (<span x-text="pendingClarifications().length"></span>)</span>
+            </button>
+          </div>
+        </div>
+
+        <!-- Pending Concern / Clarification Callout Card -->
+        <template x-if="data.concerns.length > 0">
+          <div class="bg-white rounded-lg p-4 space-y-2">
+            <div class="flex items-center justify-between">
+              <h2 class="font-display font-semibold text-h2 text-ink">Shared with clinician</h2>
+              <button type="button" @click="switchTab('updates')" class="btn--link min-h-[36px]">Open Updates</button>
+            </div>
+            <template x-for="con in data.concerns" :key="'side-c-' + con.id">
+              <div class="flex items-center justify-between gap-2 bg-oat rounded-md p-3">
+                <div>
+                  <p class="text-small font-semibold text-ink" x-text="`${sessionDayLabel(con.planned_session_id)} · ${con.type === 'discomfort' ? 'Discomfort' : 'Plan request'}`"></p>
+                  <p class="text-caption text-slate" x-text="con.status_label"></p>
                 </div>
+                <span class="chip text-caption" :class="con.status === 'reviewed' ? 'chip--reviewed' : 'chip--review-open'">
+                  <svg aria-hidden="true"><use :href="`#i-${con.status === 'reviewed' ? 'check' : 'eye'}`"/></svg>
+                  <span x-text="con.status === 'reviewed' ? 'Reviewed' : 'Needs review'"></span>
+                </span>
+              </div>
+            </template>
+          </div>
+        </template>
+
+        {% if demo_mode %}
+        {# Desktop Demo Tools card in left rail #}
+        <div class="bg-mist rounded-lg p-4 space-y-3">
+          <div class="flex items-center justify-between">
+            <span class="inline-flex items-center gap-2 text-small font-semibold text-ink">
+              <svg class="w-4 h-4 text-slate" aria-hidden="true"><use href="#i-wrench"/></svg>
+              <span>Demo tools</span>
+            </span>
+            <button type="button" @click="demoSheetOpen = true" class="btn--link min-h-[36px]">All controls</button>
+          </div>
+          <div class="grid grid-cols-2 gap-2">
+            <button type="button" @click="simRunMeeraFull()" class="btn btn--primary col-span-2 min-h-[44px] text-small">Run full Meera scenario</button>
+            <button type="button" @click="simAdvanceEod()" class="btn btn--soft bg-white min-h-[44px] text-caption px-2">Advance to end of day</button>
+            <button type="button" @click="openResetModal()" class="btn btn--careful min-h-[44px] text-caption px-2">Reset demo data</button>
+          </div>
+          <p x-show="scenarioStatus" class="bg-white rounded-md p-2.5 text-caption text-ink" x-text="scenarioStatus"></p>
+        </div>
+        {% endif %}
+      </aside>
+
+      <!-- MAIN / RIGHT WORKSPACE (7 cols on Desktop, full width on Mobile) -->
+      <div :class="isDesktopLayout() ? 'col-span-7 space-y-5 min-w-0' : 'space-y-5'">
+        <!-- Desktop Tab Navigation Bar -->
+        <nav
+          x-show="isDesktopLayout()"
+          x-cloak
+          aria-label="Desktop sections"
+          class="bg-white rounded-full p-1.5 inline-flex items-center gap-1"
+        >
+          <button
+            type="button"
+            @click="switchTab('plan')"
+            :aria-current="tab === 'plan' ? 'page' : null"
+            class="min-h-[44px] px-5 rounded-full flex items-center gap-2 text-small font-semibold transition-colors"
+            :class="tab === 'plan' ? 'bg-ink text-oat on-ink' : 'text-slate hover:text-ink'"
+          >
+            <svg class="w-4 h-4" aria-hidden="true"><use href="#i-calendar-days"/></svg>
+            <span>Plan</span>
+          </button>
+          <button
+            type="button"
+            @click="switchTab('log')"
+            :aria-current="tab === 'log' ? 'page' : null"
+            class="min-h-[44px] px-5 rounded-full flex items-center gap-2 text-small font-semibold transition-colors"
+            :class="tab === 'log' ? 'bg-ink text-oat on-ink' : 'text-slate hover:text-ink'"
+          >
+            <svg class="w-4 h-4" aria-hidden="true"><use href="#i-square-pen"/></svg>
+            <span>Log</span>
+          </button>
+          <button
+            type="button"
+            @click="switchTab('updates')"
+            :aria-current="tab === 'updates' ? 'page' : null"
+            class="min-h-[44px] px-5 rounded-full flex items-center gap-2 text-small font-semibold transition-colors"
+            :class="tab === 'updates' ? 'bg-ink text-oat on-ink' : 'text-slate hover:text-ink'"
+          >
+            <svg class="w-4 h-4" aria-hidden="true"><use href="#i-bell"/></svg>
+            <span>Updates</span>
+            <span
+              x-show="updatesBadge() > 0"
+              class="min-w-[20px] h-5 px-1.5 rounded-full text-caption font-semibold inline-flex items-center justify-center tabular-nums"
+              :class="tab === 'updates' ? 'bg-oat text-ink' : 'bg-ink text-oat'"
+              x-text="updatesBadge()"
+            ></span>
+          </button>
+        </nav>
+
+        <!-- Fixed Red-flag Safety Panel (pinned while active) -->
+        <template x-if="data.red_flag_active && (tab === 'plan' || tab === 'updates')">
+          <div class="mb-4">
+            <section role="alert" class="bg-ink text-oat rounded-xl p-6 flex items-start gap-4 on-ink" tabindex="-1">
+              <svg class="w-6 h-6 text-oat flex-none mt-0.5" aria-hidden="true"><use href="#i-triangle-alert"/></svg>
+              <h2 class="font-display font-semibold text-h2 text-oat" x-text="data.red_flag_banner"></h2>
+            </section>
+          </div>
+        </template>
+
+        <!-- TAB 1: PLAN -->
+        <section x-show="tab === 'plan'" x-cloak aria-label="Weekly plan">
+          <div class="flex items-center justify-between mb-3">
+            <h2 class="font-display font-semibold text-h2 text-ink">Your week</h2>
+            <span class="text-caption text-slate">Mon 21 – Fri 25 Dec</span>
+          </div>
+
+          <div x-show="loading" aria-busy="true" class="space-y-3">
+            <p class="text-small text-slate">Loading your week…</p>
+            <div class="h-24 bg-mist rounded-lg"></div>
+            <div class="h-24 bg-mist rounded-lg"></div>
+          </div>
+
+          <div x-show="!loading && loadError" class="bg-coral-soft border-2 border-coral-ink rounded-lg p-4 space-y-3" role="alert">
+            <p class="text-body text-ink">We couldn't load your plan. Check your connection and try again.</p>
+            <button type="button" @click="refreshWeek()" class="btn btn--secondary">Try again</button>
+          </div>
+
+          <div x-show="!loading && !loadError && data.sessions.length === 0" class="bg-white rounded-lg p-6 text-center space-y-3">
+            <div class="flex justify-center">{{ sol_calm(96, "plan-empty-sol") }}</div>
+            <p class="text-body text-ink">No plan is set up yet. Your clinic will add one.</p>
+          </div>
+
+          <ol x-show="!loading && !loadError && data.sessions.length > 0" class="space-y-3 list-none p-0 m-0">
+            <template x-for="sess in data.sessions" :key="sess.planned_session_id">
+              <li>
+                <button
+                  type="button"
+                  @click="openSessionDetail(sess)"
+                  class="w-full text-left bg-white rounded-lg p-4 transition-transform active:scale-[0.98]"
+                  :class="isToday(sess.scheduled_date) ? 'border-2 border-ink' : 'border-2 border-transparent hover:border-mist'"
+                >
+                  <!-- Compact upcoming row -->
+                  <template x-if="sess.completion === 'upcoming' && !isToday(sess.scheduled_date)">
+                    <div class="flex items-center justify-between gap-2">
+                      <div class="flex items-center gap-3 min-w-0">
+                        <span class="w-9 h-9 rejoy-pebble bg-mist flex items-center justify-center flex-none text-slate" aria-hidden="true">
+                          <svg class="w-4 h-4"><use :href="`#i-${exerciseBadgeIcon(sess.exercise_name)}`"/></svg>
+                        </span>
+                        <div class="min-w-0">
+                          <span class="text-body font-semibold text-ink" x-text="formatDayHeader(sess.scheduled_date)"></span>
+                          <span class="text-small text-slate"> · <span x-text="shortExercise(sess.exercise_name)"></span></span>
+                        </div>
+                      </div>
+                      <span class="chip chip--upcoming flex-none">
+                        <svg aria-hidden="true"><use href="#i-calendar"/></svg>
+                        <span>Upcoming</span>
+                      </span>
+                    </div>
+                  </template>
+
+                  <!-- Full day card -->
+                  <template x-if="sess.completion !== 'upcoming' || isToday(sess.scheduled_date)">
+                    <div>
+                      <div class="flex items-start justify-between gap-3">
+                        <div class="min-w-0">
+                          <span class="text-body font-semibold text-ink">
+                            <span x-text="formatDayHeader(sess.scheduled_date)"></span>
+                            <span x-show="isToday(sess.scheduled_date)" class="text-small font-semibold text-evergreen"> · Today</span>
+                          </span>
+                          <p class="font-display font-semibold text-h2 text-ink mt-0.5" x-text="shortExercise(sess.exercise_name)"></p>
+                          <p class="text-small text-slate mt-0.5">
+                            <span x-text="sess.target_reps"></span> reps · <span x-text="sess.prescribed_equipment"></span>
+                          </p>
+                        </div>
+                        <!-- Rejoy Pebble exercise icon tile -->
+                        <span
+                          class="w-11 h-11 rejoy-pebble flex items-center justify-center flex-none"
+                          :class="exerciseBadgeClass(sess.exercise_name)"
+                          aria-hidden="true"
+                        >
+                          <svg class="w-5 h-5"><use :href="`#i-${exerciseBadgeIcon(sess.exercise_name)}`"/></svg>
+                        </span>
+                      </div>
+
+                      <!-- Composed chips -->
+                      <div class="flex flex-wrap gap-2 mt-3">
+                        <span class="chip" :class="completionChipClass(sess.completion)">
+                          <svg aria-hidden="true"><use :href="`#i-${completionIcon(sess.completion)}`"/></svg>
+                          <span x-text="completionChipLabel(sess)"></span>
+                        </span>
+                        <template x-if="sess.concern === 'discomfort'">
+                          <span class="chip chip--discomfort">
+                            <svg aria-hidden="true"><use href="#i-circle-alert"/></svg>
+                            <span>Discomfort</span>
+                          </span>
+                        </template>
+                        <template x-if="sess.review === 'open'">
+                          <span class="chip chip--review-open">
+                            <svg aria-hidden="true"><use href="#i-eye"/></svg>
+                            <span>Needs review</span>
+                          </span>
+                        </template>
+                        <template x-if="sess.review === 'reviewed'">
+                          <span class="chip chip--reviewed">
+                            <svg aria-hidden="true"><use href="#i-check"/></svg>
+                            <span>Reviewed</span>
+                          </span>
+                        </template>
+                        <template x-if="sess.timeliness === 'late'">
+                          <span class="chip chip--late">
+                            <svg aria-hidden="true"><use href="#i-clock"/></svg>
+                            <span>Late</span>
+                          </span>
+                        </template>
+                        <template x-if="sess.equipment_deviation && sess.equipment_used">
+                          <span class="chip chip--equipment">
+                            <svg aria-hidden="true"><use href="#i-arrow-left-right"/></svg>
+                            <span x-text="`Used ${sess.equipment_used}`"></span>
+                          </span>
+                        </template>
+                      </div>
+
+                      <p x-show="sess.logged_caption" class="text-small text-slate mt-2" x-text="sess.logged_caption"></p>
+                      <p x-show="sess.concern === 'discomfort'" class="text-small text-ink mt-2">
+                        <span x-text="sess.review === 'reviewed' ? 'Reviewed by your clinician.' : 'Sent to your clinician. Pending review.'"></span>
+                      </p>
+                    </div>
+                  </template>
+                </button>
+              </li>
+            </template>
+          </ol>
+        </section>
+
+        <!-- TAB 2: LOG -->
+        <section x-show="tab === 'log'" x-cloak aria-label="Log a session">
+          <!-- Confirmation view ("Here's what we recorded") -->
+          <template x-if="logResult">
+            <div class="space-y-4 anim-fade">
+              <template x-if="logResult.red_flag">
+                <section role="alert" class="bg-ink text-oat rounded-xl p-6 flex items-start gap-4 on-ink" tabindex="-1">
+                  <svg class="w-6 h-6 text-oat flex-none mt-0.5" aria-hidden="true"><use href="#i-triangle-alert"/></svg>
+                  <h2 class="font-display font-semibold text-h2 text-oat" x-text="logResult.banner"></h2>
+                </section>
               </template>
 
-              <!-- Full day card -->
-              <template x-if="sess.completion !== 'upcoming' || isToday(sess.scheduled_date)">
-                <div>
-                  <div class="flex items-center justify-between gap-2 mb-1">
-                    <span class="text-body font-semibold text-ink">
-                      <span x-text="formatDayHeader(sess.scheduled_date)"></span>
-                      <span x-show="isToday(sess.scheduled_date)" class="text-small font-semibold text-evergreen"> · Today</span>
-                    </span>
+              <div class="bg-white rounded-lg p-5 space-y-4">
+                <!-- Calm Sprout badge ONLY when there is NO discomfort and NO red-flag -->
+                <div class="flex items-start justify-between gap-3">
+                  <div>
+                    <p
+                      x-show="!logResult.red_flag && logResult.session.concern !== 'discomfort'"
+                      class="text-caption font-semibold text-leaf-ink mb-1"
+                    >
+                      Nicely done.
+                    </p>
+                    <h1 class="font-display font-semibold text-h1 text-ink">Here's what we recorded</h1>
                   </div>
-                  <p class="font-display font-semibold text-h2 text-ink" x-text="shortExercise(sess.exercise_name)"></p>
-                  <p class="text-small text-slate mt-0.5">
-                    <span x-text="sess.target_reps"></span> reps · <span x-text="sess.prescribed_equipment"></span>
-                  </p>
+                  <div x-show="!logResult.red_flag && logResult.session.concern !== 'discomfort'" class="flex-none">
+                    {{ sprout_proud(64, "log-confirm-sprout") }}
+                  </div>
+                </div>
 
-                  <!-- Composed chips: completion -> concern -> review -> timeliness -> equipment -->
-                  <div class="flex flex-wrap gap-2 mt-3">
-                    <!-- Completion -->
-                    <span class="chip" :class="completionChipClass(sess.completion)">
-                      <svg aria-hidden="true"><use :href="`#i-${completionIcon(sess.completion)}`"/></svg>
-                      <span x-text="completionChipLabel(sess)"></span>
+                <div>
+                  <p class="text-body font-semibold text-ink">
+                    <span x-text="formatDayHeader(logResult.session.scheduled_date)"></span> · <span x-text="shortExercise(logResult.session.exercise_name)"></span>
+                  </p>
+                  <div class="flex flex-wrap gap-2 mt-2">
+                    <span class="chip" :class="completionChipClass(logResult.session.completion)">
+                      <svg aria-hidden="true"><use :href="`#i-${completionIcon(logResult.session.completion)}`"/></svg>
+                      <span x-text="completionChipLabel(logResult.session)"></span>
                     </span>
-                    <!-- Concern -->
-                    <template x-if="sess.concern === 'discomfort'">
+                    <template x-if="logResult.session.concern === 'discomfort'">
                       <span class="chip chip--discomfort">
                         <svg aria-hidden="true"><use href="#i-circle-alert"/></svg>
                         <span>Discomfort</span>
                       </span>
                     </template>
-                    <!-- Review -->
-                    <template x-if="sess.review === 'open'">
+                    <template x-if="logResult.session.review === 'open'">
                       <span class="chip chip--review-open">
                         <svg aria-hidden="true"><use href="#i-eye"/></svg>
                         <span>Needs review</span>
                       </span>
                     </template>
-                    <template x-if="sess.review === 'reviewed'">
-                      <span class="chip chip--reviewed">
-                        <svg aria-hidden="true"><use href="#i-check"/></svg>
-                        <span>Reviewed</span>
-                      </span>
-                    </template>
-                    <!-- Timeliness -->
-                    <template x-if="sess.timeliness === 'late'">
+                    <template x-if="logResult.session.timeliness === 'late'">
                       <span class="chip chip--late">
                         <svg aria-hidden="true"><use href="#i-clock"/></svg>
                         <span>Late</span>
                       </span>
                     </template>
-                    <!-- Equipment deviation -->
-                    <template x-if="sess.equipment_deviation && sess.equipment_used">
+                    <template x-if="logResult.session.equipment_deviation && logResult.session.equipment_used">
                       <span class="chip chip--equipment">
                         <svg aria-hidden="true"><use href="#i-arrow-left-right"/></svg>
-                        <span x-text="`Used ${sess.equipment_used}`"></span>
+                        <span x-text="`Used ${logResult.session.equipment_used}`"></span>
                       </span>
                     </template>
                   </div>
-
-                  <p x-show="sess.logged_caption" class="text-small text-slate mt-2" x-text="sess.logged_caption"></p>
-                  <p x-show="sess.concern === 'discomfort'" class="text-small text-ink mt-2">
-                    <span x-text="sess.review === 'reviewed' ? 'Reviewed by your clinician.' : 'Sent to your clinician. Pending review.'"></span>
-                  </p>
                 </div>
-              </template>
-            </button>
-          </li>
-        </template>
-      </ol>
-    </section>
 
-    <!-- TAB 2: LOG -->
-    <section x-show="tab === 'log'" x-cloak aria-label="Log a session">
-      <!-- Confirmation view ("Here's what we recorded") -->
-      <template x-if="logResult">
-        <div class="space-y-4 anim-fade">
-          <template x-if="logResult.red_flag">
-            <section role="alert" class="bg-ink text-oat rounded-xl p-6 flex items-start gap-4 on-ink" tabindex="-1">
-              <svg class="w-6 h-6 text-oat flex-none mt-0.5" aria-hidden="true"><use href="#i-triangle-alert"/></svg>
-              <h2 class="font-display font-semibold text-h2 text-oat" x-text="logResult.banner"></h2>
-            </section>
+                <div x-show="logResult.original_text">
+                  <p class="text-small font-semibold text-slate mb-1.5">Your words</p>
+                  <div class="quote-patient bg-oat" x-text="logResult.original_text"></div>
+                </div>
+
+                <div>
+                  <p class="text-small font-semibold text-slate mb-1">What happens next</p>
+                  <ul class="space-y-1 text-small text-ink list-none p-0 m-0">
+                    <template x-for="(line, i) in logResult.next_steps" :key="i">
+                      <li x-text="line"></li>
+                    </template>
+                  </ul>
+                </div>
+
+                <div class="flex gap-3 pt-2">
+                  <button type="button" @click="backToPlan()" class="btn btn--primary flex-1">Back to Plan</button>
+                  <button type="button" @click="resetLogForm()" class="btn btn--secondary flex-1">Log another</button>
+                </div>
+              </div>
+            </div>
           </template>
 
-          <div class="bg-white rounded-lg p-5 space-y-4">
-            <h1 class="font-display font-semibold text-h1 text-ink">Here's what we recorded</h1>
-            <div>
-              <p class="text-body font-semibold text-ink">
-                <span x-text="formatDayHeader(logResult.session.scheduled_date)"></span> · <span x-text="shortExercise(logResult.session.exercise_name)"></span>
-              </p>
-              <div class="flex flex-wrap gap-2 mt-2">
-                <span class="chip" :class="completionChipClass(logResult.session.completion)">
-                  <svg aria-hidden="true"><use :href="`#i-${completionIcon(logResult.session.completion)}`"/></svg>
-                  <span x-text="completionChipLabel(logResult.session)"></span>
+          <!-- Log Form -->
+          <template x-if="!logResult">
+            <form @submit.prevent="submitLog()" class="bg-white rounded-lg p-5 space-y-5" novalidate>
+              <div class="flex items-center justify-between gap-2">
+                <h1 class="text-h1 font-display font-semibold text-ink">Log a session</h1>
+                <span class="w-10 h-10 rejoy-pebble bg-sun-soft flex items-center justify-center text-sun-ink" aria-hidden="true">
+                  <svg class="w-5 h-5"><use href="#i-square-pen"/></svg>
                 </span>
-                <template x-if="logResult.session.concern === 'discomfort'">
-                  <span class="chip chip--discomfort">
-                    <svg aria-hidden="true"><use href="#i-circle-alert"/></svg>
-                    <span>Discomfort</span>
-                  </span>
-                </template>
-                <template x-if="logResult.session.review === 'open'">
-                  <span class="chip chip--review-open">
-                    <svg aria-hidden="true"><use href="#i-eye"/></svg>
-                    <span>Needs review</span>
-                  </span>
-                </template>
-                <template x-if="logResult.session.timeliness === 'late'">
-                  <span class="chip chip--late">
-                    <svg aria-hidden="true"><use href="#i-clock"/></svg>
-                    <span>Late</span>
-                  </span>
-                </template>
-                <template x-if="logResult.session.equipment_deviation && logResult.session.equipment_used">
-                  <span class="chip chip--equipment">
-                    <svg aria-hidden="true"><use href="#i-arrow-left-right"/></svg>
-                    <span x-text="`Used ${logResult.session.equipment_used}`"></span>
-                  </span>
-                </template>
               </div>
-            </div>
 
-            <div x-show="logResult.original_text">
-              <p class="text-small font-semibold text-slate mb-1.5">Your words</p>
-              <div class="quote-patient bg-oat" x-text="logResult.original_text"></div>
-            </div>
+              <div x-show="formError" x-cloak role="alert" class="field-error-box">
+                <svg class="w-5 h-5 text-coral-ink flex-none mt-0.5" aria-hidden="true"><use href="#i-circle-alert"/></svg>
+                <span x-text="formError"></span>
+              </div>
 
-            <div>
-              <p class="text-small font-semibold text-slate mb-1">What happens next</p>
-              <ul class="space-y-1 text-small text-ink list-none p-0 m-0">
-                <template x-for="(line, i) in logResult.next_steps" :key="i">
-                  <li x-text="line"></li>
-                </template>
-              </ul>
-            </div>
+              <!-- Session -->
+              <div>
+                <label for="log-session" class="block text-small font-semibold text-ink mb-1.5">Which session?</label>
+                <select id="log-session" x-model="form.planned_session_id" @change="onSessionPicked()" class="field-select">
+                  <template x-for="sess in data.sessions" :key="sess.planned_session_id">
+                    <option :value="sess.planned_session_id" x-text="`${formatDayHeader(sess.scheduled_date)} · ${shortExercise(sess.exercise_name)}`"></option>
+                  </template>
+                </select>
+              </div>
 
-            <div class="flex gap-3 pt-2">
-              <button type="button" @click="backToPlan()" class="btn btn--primary flex-1">Back to Plan</button>
-              <button type="button" @click="resetLogForm()" class="btn btn--secondary flex-1">Log another</button>
-            </div>
-          </div>
-        </div>
-      </template>
+              <!-- Completion (none preselected) -->
+              <fieldset class="border-0 p-0 m-0">
+                <legend class="block text-small font-semibold text-ink mb-2">What happened?</legend>
+                <div class="grid grid-cols-3 gap-2">
+                  <template x-for="opt in completionOptions" :key="opt.value">
+                    <button
+                      type="button"
+                      role="radio"
+                      :aria-checked="form.selected_completion === opt.value"
+                      @click="form.selected_completion = (form.selected_completion === opt.value ? null : opt.value)"
+                      class="min-h-[56px] px-2 rounded-md border-2 text-small font-semibold flex items-center justify-center gap-1.5 transition-transform active:scale-[0.98]"
+                      :class="form.selected_completion === opt.value ? 'bg-ink text-oat border-ink on-ink' : 'bg-white text-ink border-ink'"
+                    >
+                      <svg x-show="form.selected_completion === opt.value" class="w-4 h-4 text-oat flex-none" aria-hidden="true"><use href="#i-check"/></svg>
+                      <span x-text="opt.label"></span>
+                    </button>
+                  </template>
+                </div>
+              </fieldset>
 
-      <!-- Log Form -->
-      <template x-if="!logResult">
-        <form @submit.prevent="submitLog()" class="space-y-5" novalidate>
-          <h1 class="text-h1 font-display font-semibold text-ink">Log a session</h1>
+              <!-- Visual Equipment Selector + Custom "Other" Input -->
+              <fieldset class="border-0 p-0 m-0 space-y-2.5">
+                <div class="flex items-baseline justify-between gap-2">
+                  <legend class="text-small font-semibold text-ink">Equipment used</legend>
+                  <span class="text-caption text-slate" x-text="`Prescribed: ${selectedSessionPrescribed()}`"></span>
+                </div>
 
-          <div x-show="formError" x-cloak role="alert" class="field-error-box">
-            <svg class="w-5 h-5 text-coral-ink flex-none mt-0.5" aria-hidden="true"><use href="#i-circle-alert"/></svg>
-            <span x-text="formError"></span>
-          </div>
+                <div class="grid grid-cols-2 gap-2.5">
+                  <template x-for="eq in equipmentChoices" :key="eq.value">
+                    <button
+                      type="button"
+                      role="radio"
+                      :aria-checked="form.equipment_choice === eq.value"
+                      @click="pickEquipment(eq.value)"
+                      class="min-h-[60px] p-2.5 rounded-md border-2 text-left flex items-center gap-2.5 transition-transform active:scale-[0.98]"
+                      :class="form.equipment_choice === eq.value ? 'bg-ink text-oat border-ink on-ink' : 'bg-oat/60 text-ink border-mist hover:border-ink'"
+                    >
+                      <span
+                        class="w-9 h-9 rejoy-pebble flex items-center justify-center flex-none"
+                        :class="form.equipment_choice === eq.value ? 'bg-oat text-ink' : eq.tint"
+                        aria-hidden="true"
+                      >
+                        <svg class="w-4 h-4"><use :href="`#i-${eq.icon}`"/></svg>
+                      </span>
+                      <span class="text-small font-semibold leading-tight" x-text="eq.label"></span>
+                    </button>
+                  </template>
+                </div>
 
-          <!-- Session -->
-          <div>
-            <label for="log-session" class="block text-small font-semibold text-ink mb-1.5">Which session?</label>
-            <select id="log-session" x-model="form.planned_session_id" @change="onSessionPicked()" class="field-select">
-              <template x-for="sess in data.sessions" :key="sess.planned_session_id">
-                <option :value="sess.planned_session_id" x-text="`${formatDayHeader(sess.scheduled_date)} · ${shortExercise(sess.exercise_name)}`"></option>
-              </template>
-            </select>
-          </div>
+                <!-- Custom "Other" Equipment Input -->
+                <div x-show="form.equipment_choice === 'other'" x-cloak class="bg-oat rounded-md p-3.5 border-2 border-ink space-y-2.5 anim-fade">
+                  <label for="log-equipment-custom" class="block text-small font-semibold text-ink">Which equipment did you use?</label>
+                  <input
+                    id="log-equipment-custom"
+                    type="text"
+                    maxlength="128"
+                    x-model="form.custom_equipment"
+                    placeholder="e.g. water bottle, chair, towel"
+                    class="field-input min-h-[48px]"
+                  >
+                  <div class="flex flex-wrap gap-1.5">
+                    <template x-for="quick in customEquipmentSuggestions" :key="quick">
+                      <button
+                        type="button"
+                        @click="form.custom_equipment = quick"
+                        class="min-h-[36px] px-3 py-1 rounded-full border-2 text-caption font-semibold transition-colors"
+                        :class="form.custom_equipment.toLowerCase() === quick.toLowerCase() ? 'bg-ink text-oat border-ink on-ink' : 'bg-white text-ink border-mist hover:border-ink'"
+                        x-text="quick"
+                      ></button>
+                    </template>
+                  </div>
+                </div>
+              </fieldset>
 
-          <!-- Completion (none preselected) -->
-          <fieldset class="border-0 p-0 m-0">
-            <legend class="block text-small font-semibold text-ink mb-2">What happened?</legend>
-            <div class="grid grid-cols-3 gap-2">
-              <template x-for="opt in completionOptions" :key="opt.value">
+              <!-- Reps & Performed Date -->
+              <div class="grid grid-cols-1 min-[410px]:grid-cols-2 gap-3">
+                <div class="min-w-0">
+                  <label for="log-reps" class="block text-small font-semibold text-ink mb-1.5">Reps</label>
+                  <div class="flex items-center gap-1.5">
+                    <button type="button" @click="stepReps(-1)" aria-label="Decrease reps" class="w-12 h-14 flex-none rounded-md bg-white border-2 border-ink flex items-center justify-center text-ink">
+                      <svg class="w-5 h-5" aria-hidden="true"><use href="#i-minus"/></svg>
+                    </button>
+                    <input
+                      id="log-reps"
+                      type="number"
+                      inputmode="numeric"
+                      min="0"
+                      max="100"
+                      placeholder="—"
+                      x-model="form.completed_reps"
+                      aria-describedby="reps-help"
+                      class="field-input min-w-0 flex-1 text-center px-1"
+                    >
+                    <button type="button" @click="stepReps(1)" aria-label="Increase reps" class="w-12 h-14 flex-none rounded-md bg-white border-2 border-ink flex items-center justify-center text-ink">
+                      <svg class="w-5 h-5" aria-hidden="true"><use href="#i-plus"/></svg>
+                    </button>
+                  </div>
+                  <p id="reps-help" class="text-caption text-slate mt-1">Optional. Leave blank if you're not sure.</p>
+                </div>
+
+                <div class="min-w-0">
+                  <label for="log-date" class="block text-small font-semibold text-ink mb-1.5">Which day did you do it?</label>
+                  <input
+                    id="log-date"
+                    type="date"
+                    x-model="form.performed_date"
+                    aria-describedby="date-help"
+                    class="field-input"
+                  >
+                  <p id="date-help" class="text-caption text-slate mt-1">Past dates allowed. Future blocked.</p>
+                </div>
+              </div>
+
+              <!-- How did it go? -->
+              <div>
+                <label for="log-text" class="block text-small font-semibold text-ink mb-1.5">How did it go?</label>
+                <textarea
+                  id="log-text"
+                  rows="4"
+                  x-model="form.original_text"
+                  placeholder="For example: I stopped halfway because of discomfort, or used a water bottle."
+                  aria-describedby="text-help"
+                  class="field-textarea"
+                ></textarea>
+                <div class="flex justify-between items-center mt-1">
+                  <p id="text-help" class="text-caption text-slate">Optional notes in your own words.</p>
+                  <p x-show="form.original_text.length >= 800" class="text-caption" :class="form.original_text.length > 1000 ? 'text-coral-ink font-semibold' : 'text-slate'">
+                    <span x-text="form.original_text.length"></span> / 1,000 characters
+                  </p>
+                </div>
+              </div>
+
+              <button type="submit" :disabled="submitting" class="btn btn--primary w-full">
+                <span x-text="submitting ? 'Saving…' : 'Save my log'"></span>
+              </button>
+            </form>
+          </template>
+        </section>
+
+        <!-- TAB 3: UPDATES -->
+        <section x-show="tab === 'updates'" x-cloak aria-label="Updates" class="space-y-6">
+          <h1 class="text-h1 font-display font-semibold text-ink">Updates</h1>
+
+          <!-- Needs your answer -->
+          <div class="space-y-3">
+            <h2 class="font-display font-semibold text-h2 text-ink">Needs your answer</h2>
+
+            <template x-if="pendingClarifications().length === 0 && answeredClarifications().length === 0 && expiredClarifications().length === 0">
+              <div class="bg-white rounded-lg p-5 text-center space-y-2">
+                <div class="flex justify-center">{{ puff_calm(84, "updates-empty-puff") }}</div>
+                <p class="text-body text-ink">Nothing new. We'll post here if we need anything.</p>
+              </div>
+            </template>
+
+            <template x-for="c in pendingClarifications()" :key="c.id">
+              <div class="bg-white rounded-lg p-4 space-y-3">
+                <div class="flex items-center gap-2 text-small font-semibold text-ink">
+                  <span class="w-8 h-8 rejoy-pebble bg-sky-soft flex items-center justify-center flex-none" aria-hidden="true">
+                    <svg class="w-4 h-4 text-sky-ink"><use href="#i-circle-help"/></svg>
+                  </span>
+                  <span>A quick question</span>
+                </div>
+                <p class="text-body text-ink" x-text="c.question"></p>
+
+                <div class="space-y-2" role="radiogroup" :aria-label="c.question">
+                  <template x-for="opt in c.options" :key="opt">
+                    <button
+                      type="button"
+                      role="radio"
+                      :aria-checked="clarifDrafts[c.id] === opt"
+                      @click="clarifDrafts[c.id] = opt"
+                      class="w-full min-h-[56px] px-4 py-2 rounded-md border-2 text-left text-body font-medium flex items-center justify-between gap-2 transition-transform active:scale-[0.98]"
+                      :class="clarifDrafts[c.id] === opt ? 'bg-ink text-oat border-ink on-ink' : 'bg-white text-ink border-ink'"
+                    >
+                      <span x-text="opt"></span>
+                      <svg x-show="clarifDrafts[c.id] === opt" class="w-5 h-5 text-oat flex-none" aria-hidden="true"><use href="#i-check"/></svg>
+                    </button>
+                  </template>
+                </div>
+
                 <button
                   type="button"
-                  role="radio"
-                  :aria-checked="form.selected_completion === opt.value"
-                  @click="form.selected_completion = (form.selected_completion === opt.value ? null : opt.value)"
-                  class="min-h-[56px] px-2 rounded-md border-2 text-small font-semibold flex items-center justify-center gap-1.5 transition-transform active:scale-[0.98]"
-                  :class="form.selected_completion === opt.value ? 'bg-ink text-oat border-ink on-ink' : 'bg-white text-ink border-ink'"
+                  :disabled="!clarifDrafts[c.id] || submittingClarif === c.id"
+                  @click="sendAnswer(c)"
+                  class="btn btn--primary w-full"
                 >
-                  <svg x-show="form.selected_completion === opt.value" class="w-4 h-4 text-oat flex-none" aria-hidden="true"><use href="#i-check"/></svg>
-                  <span x-text="opt.label"></span>
-                </button>
-              </template>
-            </div>
-          </fieldset>
-
-          <!-- Reps & Equipment -->
-          <div class="grid grid-cols-1 min-[410px]:grid-cols-2 gap-3">
-            <div class="min-w-0">
-              <label for="log-reps" class="block text-small font-semibold text-ink mb-1.5">Reps</label>
-              <div class="flex items-center gap-1.5">
-                <button type="button" @click="stepReps(-1)" aria-label="Decrease reps" class="w-12 h-14 flex-none rounded-md bg-white border-2 border-ink flex items-center justify-center text-ink">
-                  <svg class="w-5 h-5" aria-hidden="true"><use href="#i-minus"/></svg>
-                </button>
-                <input
-                  id="log-reps"
-                  type="number"
-                  inputmode="numeric"
-                  min="0"
-                  max="100"
-                  placeholder="—"
-                  x-model="form.completed_reps"
-                  aria-describedby="reps-help"
-                  class="field-input min-w-0 flex-1 text-center px-1"
-                >
-                <button type="button" @click="stepReps(1)" aria-label="Increase reps" class="w-12 h-14 flex-none rounded-md bg-white border-2 border-ink flex items-center justify-center text-ink">
-                  <svg class="w-5 h-5" aria-hidden="true"><use href="#i-plus"/></svg>
+                  <span x-text="submittingClarif === c.id ? 'Sending…' : 'Send answer'"></span>
                 </button>
               </div>
-              <p id="reps-help" class="text-caption text-slate mt-1">Optional. Leave blank if you're not sure.</p>
-            </div>
+            </template>
 
-            <div class="min-w-0">
-              <label for="log-equipment" class="block text-small font-semibold text-ink mb-1.5">Equipment</label>
-              <select id="log-equipment" x-model="form.equipment_used" aria-describedby="eq-help" class="field-select">
-                <option value="mat">Mat</option>
-                <option value="2 kg dumbbell">2 kg dumbbell</option>
-                <option value="resistance band">Resistance band</option>
-                <option value="other">Other</option>
-              </select>
-              <p id="eq-help" class="text-caption text-slate mt-1" x-text="`Prescribed: ${selectedSessionPrescribed()}`"></p>
-            </div>
+            <template x-for="c in answeredClarifications()" :key="'ans-' + c.id">
+              <div class="bg-white rounded-lg p-4 space-y-1">
+                <p class="text-body font-semibold text-ink" x-text="`Thanks. We've updated ${sessionDayLabel(c.planned_session_id)}.`"></p>
+                <p class="text-small text-slate" x-text="`Your answer: ${c.answer}`"></p>
+              </div>
+            </template>
+
+            <template x-for="c in expiredClarifications()" :key="'exp-' + c.id">
+              <div class="bg-white rounded-lg p-4 space-y-1">
+                <p class="text-body font-semibold text-ink">This one is closed. We've passed it to your clinician.</p>
+                <p class="text-small text-slate" x-text="sessionDayLabel(c.planned_session_id)"></p>
+              </div>
+            </template>
           </div>
 
-          <!-- Performed date -->
-          <div>
-            <label for="log-date" class="block text-small font-semibold text-ink mb-1.5">Which day did you do it?</label>
-            <input
-              id="log-date"
-              type="date"
-              x-model="form.performed_date"
-              aria-describedby="date-help"
-              class="field-input"
-            >
-            <p id="date-help" class="text-caption text-slate mt-1">Past dates are welcome. Future dates are blocked.</p>
+          <!-- Your concerns -->
+          <div class="space-y-3">
+            <h2 class="font-display font-semibold text-h2 text-ink">Your concerns</h2>
+            <template x-if="data.concerns.length === 0">
+              <p class="bg-white rounded-lg p-4 text-small text-slate">No concerns reported.</p>
+            </template>
+            <template x-for="con in data.concerns" :key="con.id">
+              <div class="bg-white rounded-lg p-4 flex items-center justify-between gap-3">
+                <div>
+                  <p class="text-body font-semibold text-ink">
+                    <span x-text="sessionDayLabel(con.planned_session_id)"></span> ·
+                    <span x-text="con.type === 'discomfort' ? 'Discomfort' : 'Plan request'"></span>
+                  </p>
+                  <p class="text-small text-slate mt-0.5" x-text="con.status_label"></p>
+                </div>
+                <span class="chip" :class="con.status === 'reviewed' ? 'chip--reviewed' : 'chip--review-open'">
+                  <svg aria-hidden="true"><use :href="`#i-${con.status === 'reviewed' ? 'check' : 'eye'}`"/></svg>
+                  <span x-text="con.status === 'reviewed' ? 'Reviewed' : 'Needs review'"></span>
+                </span>
+              </div>
+            </template>
           </div>
 
-          <!-- How did it go? -->
-          <div>
-            <label for="log-text" class="block text-small font-semibold text-ink mb-1.5">How did it go?</label>
-            <textarea
-              id="log-text"
-              rows="4"
-              x-model="form.original_text"
-              placeholder="For example: I stopped halfway because of discomfort, or used a resistance band."
-              aria-describedby="text-help"
-              class="field-textarea"
-            ></textarea>
-            <div class="flex justify-between items-center mt-1">
-              <p id="text-help" class="text-caption text-slate">Optional notes in your own words.</p>
-              <p x-show="form.original_text.length >= 800" class="text-caption" :class="form.original_text.length > 1000 ? 'text-coral-ink font-semibold' : 'text-slate'">
-                <span x-text="form.original_text.length"></span> / 1,000 characters
-              </p>
-            </div>
+          <!-- Messages -->
+          <div class="space-y-3">
+            <h2 class="font-display font-semibold text-h2 text-ink">Messages</h2>
+            <template x-if="data.messages.length === 0">
+              <p class="bg-white rounded-lg p-4 text-small text-slate">No messages yet.</p>
+            </template>
+            <template x-for="msg in data.messages" :key="msg.id">
+              <div class="agent-card space-y-1">
+                <div class="flex items-center gap-2 text-caption text-slate">
+                  <svg class="w-4 h-4 text-evergreen flex-none" aria-hidden="true"><use :href="`#i-${messageIcon(msg.kind)}`"/></svg>
+                  <span class="font-semibold text-ink" x-text="messageLabel(msg.kind)"></span>
+                  <span>·</span>
+                  <span x-text="formatShortDt(msg.created_at)"></span>
+                </div>
+                <p class="text-body text-ink" x-text="msg.body"></p>
+              </div>
+            </template>
           </div>
-
-          <button type="submit" :disabled="submitting" class="btn btn--primary w-full">
-            <span x-text="submitting ? 'Saving…' : 'Save my log'"></span>
-          </button>
-        </form>
-      </template>
-    </section>
-
-    <!-- TAB 3: UPDATES -->
-    <section x-show="tab === 'updates'" x-cloak aria-label="Updates" class="space-y-6">
-      <h1 class="text-h1 font-display font-semibold text-ink">Updates</h1>
-
-      <!-- Needs your answer -->
-      <div class="space-y-3">
-        <h2 class="font-display font-semibold text-h2 text-ink">Needs your answer</h2>
-
-        <template x-if="pendingClarifications().length === 0 && answeredClarifications().length === 0 && expiredClarifications().length === 0">
-          <div class="bg-white rounded-lg p-5 text-center space-y-2">
-            <div class="flex justify-center">{{ sol_calm(84, "updates-empty-sol") }}</div>
-            <p class="text-body text-ink">Nothing new. We'll post here if we need anything.</p>
-          </div>
-        </template>
-
-        <!-- Pending clarification cards -->
-        <template x-for="c in pendingClarifications()" :key="c.id">
-          <div class="bg-white rounded-lg p-4 space-y-3">
-            <div class="flex items-center gap-2 text-small font-semibold text-ink">
-              <svg class="w-5 h-5 text-sky-ink flex-none" aria-hidden="true"><use href="#i-circle-help"/></svg>
-              <span>A quick question</span>
-            </div>
-            <p class="text-body text-ink" x-text="c.question"></p>
-
-            <div class="space-y-2" role="radiogroup" :aria-label="c.question">
-              <template x-for="opt in c.options" :key="opt">
-                <button
-                  type="button"
-                  role="radio"
-                  :aria-checked="clarifDrafts[c.id] === opt"
-                  @click="clarifDrafts[c.id] = opt"
-                  class="w-full min-h-[56px] px-4 py-2 rounded-md border-2 text-left text-body font-medium flex items-center justify-between gap-2 transition-transform active:scale-[0.98]"
-                  :class="clarifDrafts[c.id] === opt ? 'bg-ink text-oat border-ink on-ink' : 'bg-white text-ink border-ink'"
-                >
-                  <span x-text="opt"></span>
-                  <svg x-show="clarifDrafts[c.id] === opt" class="w-5 h-5 text-oat flex-none" aria-hidden="true"><use href="#i-check"/></svg>
-                </button>
-              </template>
-            </div>
-
-            <button
-              type="button"
-              :disabled="!clarifDrafts[c.id] || submittingClarif === c.id"
-              @click="sendAnswer(c)"
-              class="btn btn--primary w-full"
-            >
-              <span x-text="submittingClarif === c.id ? 'Sending…' : 'Send answer'"></span>
-            </button>
-          </div>
-        </template>
-
-        <!-- Recently answered / expired clarifications -->
-        <template x-for="c in answeredClarifications()" :key="'ans-' + c.id">
-          <div class="bg-white rounded-lg p-4 space-y-1">
-            <p class="text-body font-semibold text-ink" x-text="`Thanks. We've updated ${sessionDayLabel(c.planned_session_id)}.`"></p>
-            <p class="text-small text-slate" x-text="`Your answer: ${c.answer}`"></p>
-          </div>
-        </template>
-
-        <template x-for="c in expiredClarifications()" :key="'exp-' + c.id">
-          <div class="bg-white rounded-lg p-4 space-y-1">
-            <p class="text-body font-semibold text-ink">This one is closed. We've passed it to your clinician.</p>
-            <p class="text-small text-slate" x-text="sessionDayLabel(c.planned_session_id)"></p>
-          </div>
-        </template>
+        </section>
       </div>
-
-      <!-- Your concerns -->
-      <div class="space-y-3">
-        <h2 class="font-display font-semibold text-h2 text-ink">Your concerns</h2>
-        <template x-if="data.concerns.length === 0">
-          <p class="bg-white rounded-lg p-4 text-small text-slate">No concerns reported.</p>
-        </template>
-        <template x-for="con in data.concerns" :key="con.id">
-          <div class="bg-white rounded-lg p-4 flex items-center justify-between gap-3">
-            <div>
-              <p class="text-body font-semibold text-ink">
-                <span x-text="sessionDayLabel(con.planned_session_id)"></span> ·
-                <span x-text="con.type === 'discomfort' ? 'Discomfort' : 'Plan request'"></span>
-              </p>
-              <p class="text-small text-slate mt-0.5" x-text="con.status_label"></p>
-            </div>
-            <span class="chip" :class="con.status === 'reviewed' ? 'chip--reviewed' : 'chip--review-open'">
-              <svg aria-hidden="true"><use :href="`#i-${con.status === 'reviewed' ? 'check' : 'eye'}`"/></svg>
-              <span x-text="con.status === 'reviewed' ? 'Reviewed' : 'Needs review'"></span>
-            </span>
-          </div>
-        </template>
-      </div>
-
-      <!-- Messages -->
-      <div class="space-y-3">
-        <h2 class="font-display font-semibold text-h2 text-ink">Messages</h2>
-        <template x-if="data.messages.length === 0">
-          <p class="bg-white rounded-lg p-4 text-small text-slate">No messages yet.</p>
-        </template>
-        <template x-for="msg in data.messages" :key="msg.id">
-          <div class="agent-card space-y-1">
-            <div class="flex items-center gap-2 text-caption text-slate">
-              <svg class="w-4 h-4 text-evergreen flex-none" aria-hidden="true"><use :href="`#i-${messageIcon(msg.kind)}`"/></svg>
-              <span class="font-semibold text-ink" x-text="messageLabel(msg.kind)"></span>
-              <span>·</span>
-              <span x-text="formatShortDt(msg.created_at)"></span>
-            </div>
-            <p class="text-body text-ink" x-text="msg.body"></p>
-          </div>
-        </template>
-      </div>
-    </section>
+    </div>
 
     {% if demo_mode %}
-    {# Demo tools pill (only rendered when demo_mode is active) #}
-    <div class="mt-6 flex justify-center">
+    <div x-show="!isDesktopLayout()" class="mt-6 flex justify-center">
       <button type="button" @click="demoSheetOpen = true" class="btn btn--soft">
         <svg class="w-4 h-4" aria-hidden="true"><use href="#i-wrench"/></svg>
         <span>Demo tools</span>
@@ -507,18 +806,64 @@
     {% endif %}
 
     <!-- Legal footer -->
-    <footer class="mt-8 pt-4 border-t-2 border-mist text-center text-caption text-slate">
-      Simulated data. Not a medical device.
+    <footer class="mt-8 pt-4 border-t-2 border-mist flex flex-col items-center gap-3 text-center text-caption text-slate">
+      {{ five_dots() }}
+      <span>Simulated data. Not a medical device.</span>
     </footer>
+
+    <!-- Phone Preview Docked Tab Bar (inside phone frame when previewing Phone on Desktop) -->
+    <nav
+      x-show="isDesktopPhonePreview()"
+      x-cloak
+      aria-label="Phone preview navigation"
+      class="mt-4 -mx-4 -mb-4 bg-oat border-t-2 border-mist h-16 px-3 grid grid-cols-3 items-center gap-2"
+    >
+      <button
+        type="button"
+        @click="switchTab('plan')"
+        :aria-current="tab === 'plan' ? 'page' : null"
+        class="h-10 rounded-full flex items-center justify-center gap-1.5 text-small font-semibold transition-colors"
+        :class="tab === 'plan' ? 'bg-ink text-oat on-ink' : 'text-slate'"
+      >
+        <svg class="w-4 h-4 flex-none" aria-hidden="true"><use href="#i-calendar-days"/></svg>
+        <span>Plan</span>
+      </button>
+      <button
+        type="button"
+        @click="switchTab('log')"
+        :aria-current="tab === 'log' ? 'page' : null"
+        class="h-10 rounded-full flex items-center justify-center gap-1.5 text-small font-semibold transition-colors"
+        :class="tab === 'log' ? 'bg-ink text-oat on-ink' : 'text-slate'"
+      >
+        <svg class="w-4 h-4 flex-none" aria-hidden="true"><use href="#i-square-pen"/></svg>
+        <span>Log</span>
+      </button>
+      <button
+        type="button"
+        @click="switchTab('updates')"
+        :aria-current="tab === 'updates' ? 'page' : null"
+        class="h-10 rounded-full flex items-center justify-center gap-1.5 text-small font-semibold transition-colors"
+        :class="tab === 'updates' ? 'bg-ink text-oat on-ink' : 'text-slate'"
+      >
+        <svg class="w-4 h-4 flex-none" aria-hidden="true"><use href="#i-bell"/></svg>
+        <span>Updates</span>
+        <span
+          x-show="updatesBadge() > 0"
+          class="min-w-[20px] h-5 px-1.5 rounded-full text-caption font-semibold inline-flex items-center justify-center tabular-nums"
+          :class="tab === 'updates' ? 'bg-oat text-ink' : 'bg-ink text-oat'"
+          x-text="updatesBadge()"
+        ></span>
+      </button>
+    </nav>
   </main>
 
-  <!-- Toast (above tab bar) -->
+  <!-- Toast -->
   <div
     x-show="toast"
     x-cloak
     role="status"
     aria-live="polite"
-    class="fixed bottom-20 left-1/2 -translate-x-1/2 z-40 max-w-[390px] w-[calc(100%-32px)] bg-ink text-oat rounded-lg px-4 py-3 flex items-center justify-between gap-3 anim-fade on-ink"
+    class="fixed bottom-20 lg:bottom-6 left-1/2 -translate-x-1/2 z-40 max-w-[390px] w-[calc(100%-32px)] bg-ink text-oat rounded-lg px-4 py-3 flex items-center justify-between gap-3 anim-fade on-ink"
   >
     <span class="text-small font-medium" x-text="toast"></span>
     <button type="button" @click="toast = ''" aria-label="Dismiss notification" class="w-10 h-10 flex items-center justify-center rounded-full text-oat">
@@ -526,10 +871,11 @@
     </button>
   </div>
 
-  <!-- Fixed Bottom Tab Bar -->
+  <!-- Fixed Mobile Bottom Tab Bar (for mobile viewports < 1024px) -->
   <nav
+    x-show="!isDesktopView"
     aria-label="Main"
-    class="fixed bottom-0 inset-x-0 z-30 bg-oat border-t-2 border-mist"
+    class="fixed bottom-0 inset-x-0 z-30 bg-oat border-t-2 border-mist lg:hidden"
     style="padding-bottom: env(safe-area-inset-bottom, 0px);"
   >
     <div class="max-w-[430px] mx-auto h-16 px-3 grid grid-cols-3 items-center gap-2">
@@ -575,18 +921,18 @@
     </div>
   </nav>
 
-  <!-- Session Detail Bottom Sheet ("What we have for this day") -->
+  <!-- Session Detail Sheet -->
   <div
     x-show="detailSession"
     x-cloak
     @keydown.escape.window="detailSession = null"
-    class="fixed inset-0 z-50 flex items-end justify-center bg-ink/60 anim-fade"
+    class="fixed inset-0 z-50 flex items-end lg:items-center justify-center bg-ink/60 anim-fade"
     role="dialog"
     aria-modal="true"
     aria-labelledby="detail-sheet-title"
   >
-    <div class="w-full max-w-[430px] bg-oat rounded-t-xl p-5 space-y-4 max-h-[85vh] overflow-y-auto anim-slide" @click.outside="detailSession = null">
-      <div class="w-10 h-1 bg-mist rounded-full mx-auto" aria-hidden="true"></div>
+    <div class="w-full max-w-[460px] bg-oat rounded-t-xl lg:rounded-xl p-5 space-y-4 max-h-[85vh] overflow-y-auto anim-slide" @click.outside="detailSession = null">
+      <div class="w-10 h-1 bg-mist rounded-full mx-auto lg:hidden" aria-hidden="true"></div>
       <div class="flex items-start justify-between gap-2">
         <div>
           <p class="text-small text-slate" x-text="detailSession ? formatDayHeader(detailSession.scheduled_date) : ''"></p>
@@ -618,18 +964,18 @@
   </div>
 
   {% if demo_mode %}
-  <!-- Demo Tools Bottom Sheet (Patient View) -->
+  <!-- Demo Tools Sheet -->
   <div
     x-show="demoSheetOpen"
     x-cloak
     @keydown.escape.window="demoSheetOpen = false"
-    class="fixed inset-0 z-50 flex items-end justify-center bg-ink/60 anim-fade"
+    class="fixed inset-0 z-50 flex items-end lg:items-center justify-center bg-ink/60 anim-fade"
     role="dialog"
     aria-modal="true"
     aria-labelledby="demo-sheet-title"
   >
-    <div class="w-full max-w-[430px] bg-oat rounded-t-xl p-5 space-y-4 max-h-[85vh] overflow-y-auto anim-slide" @click.outside="demoSheetOpen = false">
-      <div class="w-10 h-1 bg-mist rounded-full mx-auto" aria-hidden="true"></div>
+    <div class="w-full max-w-[460px] bg-oat rounded-t-xl lg:rounded-xl p-5 space-y-4 max-h-[85vh] overflow-y-auto anim-slide" @click.outside="demoSheetOpen = false">
+      <div class="w-10 h-1 bg-mist rounded-full mx-auto lg:hidden" aria-hidden="true"></div>
       <div class="flex items-start justify-between gap-2">
         <div>
           <p class="text-caption text-slate">Demo tools. Not part of the product.</p>
@@ -702,6 +1048,9 @@
     return {
       data: initial,
       tab: 'plan',
+      previewMode: window.innerWidth >= 1024 ? 'desktop' : 'phone',
+      isDesktopViewport: window.innerWidth >= 1024,
+      isDesktopView: false,
       loading: false,
       loadError: false,
       submitting: false,
@@ -721,25 +1070,52 @@
         { value: 'partial', label: 'Part of it' },
         { value: 'not_done', label: "Didn't do it" }
       ],
+      equipmentChoices: [
+        { value: 'mat', label: 'Mat', icon: 'mat', tint: 'bg-leaf-soft text-leaf-ink' },
+        { value: '2 kg dumbbell', label: '2 kg dumbbell', icon: 'dumbbell', tint: 'bg-sky-soft text-sky-ink' },
+        { value: 'resistance band', label: 'Resistance band', icon: 'band', tint: 'bg-sun-soft text-sun-ink' },
+        { value: 'other', label: 'Other', icon: 'package-plus', tint: 'bg-dusk-soft text-dusk-ink' }
+      ],
+      customEquipmentSuggestions: ['Water bottle', 'Chair', 'Towel', 'Bodyweight only'],
       form: {
         planned_session_id: '',
         selected_completion: null,
         completed_reps: '',
-        equipment_used: 'mat',
+        equipment_choice: 'mat',
+        custom_equipment: '',
         performed_date: '',
         original_text: ''
       },
       init() {
         this.resetFormDefaults();
+        this.syncViewport();
+        window.addEventListener('resize', () => this.syncViewport());
+      },
+      syncViewport() {
+        this.isDesktopViewport = window.innerWidth >= 1024;
+        this.isDesktopView = this.isDesktopViewport && this.previewMode === 'desktop';
+      },
+      setPreviewMode(mode) {
+        this.previewMode = mode;
+        this.syncViewport();
+      },
+      isDesktopLayout() {
+        return this.isDesktopViewport && this.previewMode === 'desktop';
+      },
+      isDesktopPhonePreview() {
+        return this.isDesktopViewport && this.previewMode === 'phone';
       },
       resetFormDefaults() {
         const todayStr = this.data.sim_now.slice(0, 10);
         const todaySess = this.data.sessions.find(s => s.scheduled_date === todayStr) || this.data.sessions[0];
+        const eq = todaySess ? todaySess.prescribed_equipment : 'mat';
+        const known = this.equipmentChoices.some(x => x.value === eq && x.value !== 'other');
         this.form = {
           planned_session_id: todaySess ? todaySess.planned_session_id : '',
           selected_completion: null,
           completed_reps: '',
-          equipment_used: todaySess ? todaySess.prescribed_equipment : 'mat',
+          equipment_choice: known ? eq : 'other',
+          custom_equipment: known ? '' : eq,
           performed_date: todaySess ? todaySess.scheduled_date : todayStr,
           original_text: ''
         };
@@ -748,9 +1124,27 @@
       onSessionPicked() {
         const s = this.data.sessions.find(x => x.planned_session_id === this.form.planned_session_id);
         if (s) {
-          this.form.equipment_used = s.prescribed_equipment;
+          this.pickEquipment(s.prescribed_equipment);
           this.form.performed_date = s.scheduled_date;
         }
+      },
+      pickEquipment(value) {
+        const known = this.equipmentChoices.some(x => x.value === value && x.value !== 'other');
+        if (value === 'other') {
+          this.form.equipment_choice = 'other';
+        } else if (known) {
+          this.form.equipment_choice = value;
+          this.form.custom_equipment = '';
+        } else {
+          this.form.equipment_choice = 'other';
+          this.form.custom_equipment = value;
+        }
+      },
+      effectiveEquipment() {
+        if (this.form.equipment_choice === 'other') {
+          return (this.form.custom_equipment || '').trim();
+        }
+        return this.form.equipment_choice;
       },
       selectedSessionPrescribed() {
         const s = this.data.sessions.find(x => x.planned_session_id === this.form.planned_session_id);
@@ -804,6 +1198,11 @@
             return;
           }
         }
+        const eqUsed = this.effectiveEquipment();
+        if (this.form.equipment_choice === 'other' && !eqUsed && this.form.selected_completion !== 'not_done') {
+          this.formError = 'Please enter the equipment you used, or pick an option above.';
+          return;
+        }
         if (!text.trim() && !this.form.selected_completion && repsVal === null) {
           this.formError = 'Pick what happened or write a short note first.';
           return;
@@ -817,7 +1216,7 @@
               planned_session_id: this.form.planned_session_id,
               selected_completion: this.form.selected_completion,
               completed_reps: repsVal,
-              equipment_used: this.form.equipment_used,
+              equipment_used: eqUsed || null,
               performed_date: this.form.performed_date || null,
               original_text: text
             })
@@ -852,7 +1251,7 @@
         this.detailSession = null;
         this.logResult = null;
         this.form.planned_session_id = sess.planned_session_id;
-        this.form.equipment_used = sess.prescribed_equipment;
+        this.pickEquipment(sess.prescribed_equipment);
         this.form.performed_date = sess.scheduled_date;
         this.tab = 'log';
       },
@@ -907,6 +1306,10 @@
       isToday(isoDate) {
         return isoDate === this.data.sim_now.slice(0, 10);
       },
+      shortWeekday(isoDate) {
+        const d = new Date(isoDate + 'T12:00:00+05:30');
+        return ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'][d.getDay()];
+      },
       formatDayHeader(isoDate) {
         const d = new Date(isoDate + 'T12:00:00+05:30');
         const days = ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'];
@@ -925,6 +1328,32 @@
       },
       shortExercise(name) {
         return name ? name.split(':')[0] : '';
+      },
+      exerciseBadgeClass(name) {
+        return (name || '').toLowerCase().includes('strength') ? 'bg-sky-soft text-sky-ink' : 'bg-leaf-soft text-leaf-ink';
+      },
+      exerciseBadgeIcon(name) {
+        return (name || '').toLowerCase().includes('strength') ? 'dumbbell' : 'activity';
+      },
+      rhythmDotClass(sess) {
+        return {
+          completed: 'bg-leaf-soft text-leaf-ink',
+          partial: 'bg-sun-soft text-sun-ink',
+          unknown: 'bg-sky-soft text-sky-ink',
+          not_done: 'bg-dusk-soft text-dusk-ink',
+          due_today: 'bg-white border-2 border-ink text-ink',
+          upcoming: 'bg-oat border-2 border-mist text-slate'
+        }[sess.completion] || 'bg-oat border-2 border-mist';
+      },
+      rhythmDotIcon(sess) {
+        return {
+          completed: 'check',
+          partial: 'contrast',
+          unknown: 'circle-help',
+          not_done: 'minus',
+          due_today: 'circle-dot',
+          upcoming: null
+        }[sess.completion];
       },
       ringSegments() {
         const total = Math.max(1, this.data.summary.total_sessions || 5);
@@ -992,7 +1421,7 @@
         this.showToast(d.toast || 'Counted once.');
       },
       async simMeeraStep2() {
-        const res = await fetch('/api/sim/meera-step2', { method: 'POST' });
+        await fetch('/api/sim/meera-step2', { method: 'POST' });
         await this.refreshWeek();
         this.showToast('Discomfort report saved.');
       },
@@ -1019,6 +1448,7 @@
         });
         const d = await res.json();
         await this.refreshWeek();
+        this.clockDraft = this.data.sim_now.slice(0, 16);
         this.showToast(d.toast);
       },
       async simSweep() {
