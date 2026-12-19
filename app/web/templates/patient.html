@@ -1,0 +1,1026 @@
+{% extends "base.html" %}
+{% from "_macros.html" import brand_lockup, sol_calm, safety_panel %}
+
+{% block title %}RehabTrack — {{ initial.patient.name }}{% endblock %}
+
+{% block body %}
+<div
+  x-data="patientApp()"
+  x-init="init()"
+  class="min-h-screen flex flex-col"
+>
+  <main id="main-content" class="flex-1 w-full max-w-[430px] mx-auto px-4 pt-4 pb-28">
+    <!-- Header (scrolls away, not sticky) -->
+    <header class="mb-6">
+      <div class="flex items-center justify-between gap-2 mb-4">
+        <a href="/" class="inline-flex items-center rounded-md focus-visible:outline-sky-ink" aria-label="RehabTrack home">
+          {{ brand_lockup() }}
+        </a>
+        <div class="flex items-center gap-2">
+          {% if demo_mode %}
+          <span class="inline-flex items-center gap-1.5 px-3 py-1 rounded-full bg-white border-2 border-mist text-caption text-slate">
+            <svg class="w-3.5 h-3.5" aria-hidden="true"><use href="#i-clock"/></svg>
+            <span x-text="clockLabel()"></span>
+            <span class="text-slate">· Simulated</span>
+          </span>
+          {% endif %}
+          <a href="/{% if not demo_mode %}?demo=0{% endif %}" class="btn--link">Switch user</a>
+        </div>
+      </div>
+
+      <h1 class="text-h1 font-display font-semibold text-ink" x-text="greetingText()">Hello, {{ initial.patient.name }}</h1>
+      <p class="text-small text-slate mt-1">
+        Appointment in <span x-text="data.patient.days_until_appointment"></span> days
+      </p>
+
+      <!-- 5-segment Progress Ring -->
+      <div class="mt-4 bg-white rounded-lg p-4 flex items-center gap-4">
+        <div
+          class="relative w-24 h-24 flex-none flex items-center justify-center"
+          role="img"
+          :aria-label="`${data.summary.completed} of ${data.summary.total_sessions} sessions confirmed complete`"
+        >
+          <svg class="w-24 h-24 -rotate-90" viewBox="0 0 100 100" aria-hidden="true">
+            <template x-for="(seg, idx) in ringSegments()" :key="idx">
+              <circle
+                cx="50"
+                cy="50"
+                r="40"
+                fill="none"
+                stroke-width="10"
+                stroke-linecap="round"
+                :stroke="seg.filled ? '#0E6B54' : '#E8EAF1'"
+                :stroke-dasharray="`${seg.arc} 251.33`"
+                :stroke-dashoffset="-seg.offset"
+              />
+            </template>
+          </svg>
+          <span class="absolute font-display font-semibold text-h1 text-ink tabular-nums" x-text="`${data.summary.completed}/${data.summary.total_sessions}`"></span>
+        </div>
+        <div>
+          <p class="text-body font-semibold text-ink leading-snug">
+            <span x-text="data.summary.completed"></span> of <span x-text="data.summary.total_sessions"></span> sessions confirmed complete
+          </p>
+          <p class="text-small text-slate mt-1">
+            Completion shows adherence, not recovery. Your clinician reviews your progress.
+          </p>
+        </div>
+      </div>
+    </header>
+
+    <!-- Fixed Red-flag Safety Panel (pinned while active) -->
+    <template x-if="data.red_flag_active && (tab === 'plan' || tab === 'updates')">
+      <div class="mb-4">
+        <section role="alert" class="bg-ink text-oat rounded-xl p-6 flex items-start gap-4 on-ink" tabindex="-1">
+          <svg class="w-6 h-6 text-oat flex-none mt-0.5" aria-hidden="true"><use href="#i-triangle-alert"/></svg>
+          <h2 class="font-display font-semibold text-h2 text-oat" x-text="data.red_flag_banner"></h2>
+        </section>
+      </div>
+    </template>
+
+    <!-- TAB 1: PLAN -->
+    <section x-show="tab === 'plan'" x-cloak aria-label="Weekly plan">
+      <div class="flex items-center justify-between mb-3">
+        <h2 class="font-display font-semibold text-h2 text-ink">Your week</h2>
+        <span class="text-caption text-slate">Mon 21 – Fri 25 Dec</span>
+      </div>
+
+      <!-- Loading state -->
+      <div x-show="loading" aria-busy="true" class="space-y-3">
+        <p class="text-small text-slate">Loading your week…</p>
+        <div class="h-24 bg-mist rounded-lg"></div>
+        <div class="h-24 bg-mist rounded-lg"></div>
+      </div>
+
+      <!-- Error state -->
+      <div x-show="!loading && loadError" class="bg-coral-soft border-2 border-coral-ink rounded-lg p-4 space-y-3" role="alert">
+        <p class="text-body text-ink">We couldn't load your plan. Check your connection and try again.</p>
+        <button type="button" @click="refreshWeek()" class="btn btn--secondary">Try again</button>
+      </div>
+
+      <!-- Empty state -->
+      <div x-show="!loading && !loadError && data.sessions.length === 0" class="bg-white rounded-lg p-6 text-center space-y-3">
+        <div class="flex justify-center">{{ sol_calm(96, "plan-empty-sol") }}</div>
+        <p class="text-body text-ink">No plan is set up yet. Your clinic will add one.</p>
+      </div>
+
+      <!-- Day cards -->
+      <ol x-show="!loading && !loadError && data.sessions.length > 0" class="space-y-3 list-none p-0 m-0">
+        <template x-for="sess in data.sessions" :key="sess.planned_session_id">
+          <li>
+            <button
+              type="button"
+              @click="openSessionDetail(sess)"
+              class="w-full text-left bg-white rounded-lg p-4 transition-transform active:scale-[0.98]"
+              :class="isToday(sess.scheduled_date) ? 'border-2 border-ink' : 'border-2 border-transparent'"
+            >
+              <!-- Compact upcoming row -->
+              <template x-if="sess.completion === 'upcoming' && !isToday(sess.scheduled_date)">
+                <div class="flex items-center justify-between gap-2">
+                  <div>
+                    <span class="text-body font-semibold text-ink" x-text="formatDayHeader(sess.scheduled_date)"></span>
+                    <span class="text-small text-slate"> · <span x-text="shortExercise(sess.exercise_name)"></span></span>
+                  </div>
+                  <span class="chip chip--upcoming">
+                    <svg aria-hidden="true"><use href="#i-calendar"/></svg>
+                    <span>Upcoming</span>
+                  </span>
+                </div>
+              </template>
+
+              <!-- Full day card -->
+              <template x-if="sess.completion !== 'upcoming' || isToday(sess.scheduled_date)">
+                <div>
+                  <div class="flex items-center justify-between gap-2 mb-1">
+                    <span class="text-body font-semibold text-ink">
+                      <span x-text="formatDayHeader(sess.scheduled_date)"></span>
+                      <span x-show="isToday(sess.scheduled_date)" class="text-small font-semibold text-evergreen"> · Today</span>
+                    </span>
+                  </div>
+                  <p class="font-display font-semibold text-h2 text-ink" x-text="shortExercise(sess.exercise_name)"></p>
+                  <p class="text-small text-slate mt-0.5">
+                    <span x-text="sess.target_reps"></span> reps · <span x-text="sess.prescribed_equipment"></span>
+                  </p>
+
+                  <!-- Composed chips: completion -> concern -> review -> timeliness -> equipment -->
+                  <div class="flex flex-wrap gap-2 mt-3">
+                    <!-- Completion -->
+                    <span class="chip" :class="completionChipClass(sess.completion)">
+                      <svg aria-hidden="true"><use :href="`#i-${completionIcon(sess.completion)}`"/></svg>
+                      <span x-text="completionChipLabel(sess)"></span>
+                    </span>
+                    <!-- Concern -->
+                    <template x-if="sess.concern === 'discomfort'">
+                      <span class="chip chip--discomfort">
+                        <svg aria-hidden="true"><use href="#i-circle-alert"/></svg>
+                        <span>Discomfort</span>
+                      </span>
+                    </template>
+                    <!-- Review -->
+                    <template x-if="sess.review === 'open'">
+                      <span class="chip chip--review-open">
+                        <svg aria-hidden="true"><use href="#i-eye"/></svg>
+                        <span>Needs review</span>
+                      </span>
+                    </template>
+                    <template x-if="sess.review === 'reviewed'">
+                      <span class="chip chip--reviewed">
+                        <svg aria-hidden="true"><use href="#i-check"/></svg>
+                        <span>Reviewed</span>
+                      </span>
+                    </template>
+                    <!-- Timeliness -->
+                    <template x-if="sess.timeliness === 'late'">
+                      <span class="chip chip--late">
+                        <svg aria-hidden="true"><use href="#i-clock"/></svg>
+                        <span>Late</span>
+                      </span>
+                    </template>
+                    <!-- Equipment deviation -->
+                    <template x-if="sess.equipment_deviation && sess.equipment_used">
+                      <span class="chip chip--equipment">
+                        <svg aria-hidden="true"><use href="#i-arrow-left-right"/></svg>
+                        <span x-text="`Used ${sess.equipment_used}`"></span>
+                      </span>
+                    </template>
+                  </div>
+
+                  <p x-show="sess.logged_caption" class="text-small text-slate mt-2" x-text="sess.logged_caption"></p>
+                  <p x-show="sess.concern === 'discomfort'" class="text-small text-ink mt-2">
+                    <span x-text="sess.review === 'reviewed' ? 'Reviewed by your clinician.' : 'Sent to your clinician. Pending review.'"></span>
+                  </p>
+                </div>
+              </template>
+            </button>
+          </li>
+        </template>
+      </ol>
+    </section>
+
+    <!-- TAB 2: LOG -->
+    <section x-show="tab === 'log'" x-cloak aria-label="Log a session">
+      <!-- Confirmation view ("Here's what we recorded") -->
+      <template x-if="logResult">
+        <div class="space-y-4 anim-fade">
+          <template x-if="logResult.red_flag">
+            <section role="alert" class="bg-ink text-oat rounded-xl p-6 flex items-start gap-4 on-ink" tabindex="-1">
+              <svg class="w-6 h-6 text-oat flex-none mt-0.5" aria-hidden="true"><use href="#i-triangle-alert"/></svg>
+              <h2 class="font-display font-semibold text-h2 text-oat" x-text="logResult.banner"></h2>
+            </section>
+          </template>
+
+          <div class="bg-white rounded-lg p-5 space-y-4">
+            <h1 class="font-display font-semibold text-h1 text-ink">Here's what we recorded</h1>
+            <div>
+              <p class="text-body font-semibold text-ink">
+                <span x-text="formatDayHeader(logResult.session.scheduled_date)"></span> · <span x-text="shortExercise(logResult.session.exercise_name)"></span>
+              </p>
+              <div class="flex flex-wrap gap-2 mt-2">
+                <span class="chip" :class="completionChipClass(logResult.session.completion)">
+                  <svg aria-hidden="true"><use :href="`#i-${completionIcon(logResult.session.completion)}`"/></svg>
+                  <span x-text="completionChipLabel(logResult.session)"></span>
+                </span>
+                <template x-if="logResult.session.concern === 'discomfort'">
+                  <span class="chip chip--discomfort">
+                    <svg aria-hidden="true"><use href="#i-circle-alert"/></svg>
+                    <span>Discomfort</span>
+                  </span>
+                </template>
+                <template x-if="logResult.session.review === 'open'">
+                  <span class="chip chip--review-open">
+                    <svg aria-hidden="true"><use href="#i-eye"/></svg>
+                    <span>Needs review</span>
+                  </span>
+                </template>
+                <template x-if="logResult.session.timeliness === 'late'">
+                  <span class="chip chip--late">
+                    <svg aria-hidden="true"><use href="#i-clock"/></svg>
+                    <span>Late</span>
+                  </span>
+                </template>
+                <template x-if="logResult.session.equipment_deviation && logResult.session.equipment_used">
+                  <span class="chip chip--equipment">
+                    <svg aria-hidden="true"><use href="#i-arrow-left-right"/></svg>
+                    <span x-text="`Used ${logResult.session.equipment_used}`"></span>
+                  </span>
+                </template>
+              </div>
+            </div>
+
+            <div x-show="logResult.original_text">
+              <p class="text-small font-semibold text-slate mb-1.5">Your words</p>
+              <div class="quote-patient bg-oat" x-text="logResult.original_text"></div>
+            </div>
+
+            <div>
+              <p class="text-small font-semibold text-slate mb-1">What happens next</p>
+              <ul class="space-y-1 text-small text-ink list-none p-0 m-0">
+                <template x-for="(line, i) in logResult.next_steps" :key="i">
+                  <li x-text="line"></li>
+                </template>
+              </ul>
+            </div>
+
+            <div class="flex gap-3 pt-2">
+              <button type="button" @click="backToPlan()" class="btn btn--primary flex-1">Back to Plan</button>
+              <button type="button" @click="resetLogForm()" class="btn btn--secondary flex-1">Log another</button>
+            </div>
+          </div>
+        </div>
+      </template>
+
+      <!-- Log Form -->
+      <template x-if="!logResult">
+        <form @submit.prevent="submitLog()" class="space-y-5" novalidate>
+          <h1 class="text-h1 font-display font-semibold text-ink">Log a session</h1>
+
+          <div x-show="formError" x-cloak role="alert" class="field-error-box">
+            <svg class="w-5 h-5 text-coral-ink flex-none mt-0.5" aria-hidden="true"><use href="#i-circle-alert"/></svg>
+            <span x-text="formError"></span>
+          </div>
+
+          <!-- Session -->
+          <div>
+            <label for="log-session" class="block text-small font-semibold text-ink mb-1.5">Which session?</label>
+            <select id="log-session" x-model="form.planned_session_id" @change="onSessionPicked()" class="field-select">
+              <template x-for="sess in data.sessions" :key="sess.planned_session_id">
+                <option :value="sess.planned_session_id" x-text="`${formatDayHeader(sess.scheduled_date)} · ${shortExercise(sess.exercise_name)}`"></option>
+              </template>
+            </select>
+          </div>
+
+          <!-- Completion (none preselected) -->
+          <fieldset class="border-0 p-0 m-0">
+            <legend class="block text-small font-semibold text-ink mb-2">What happened?</legend>
+            <div class="grid grid-cols-3 gap-2">
+              <template x-for="opt in completionOptions" :key="opt.value">
+                <button
+                  type="button"
+                  role="radio"
+                  :aria-checked="form.selected_completion === opt.value"
+                  @click="form.selected_completion = (form.selected_completion === opt.value ? null : opt.value)"
+                  class="min-h-[56px] px-2 rounded-md border-2 text-small font-semibold flex items-center justify-center gap-1.5 transition-transform active:scale-[0.98]"
+                  :class="form.selected_completion === opt.value ? 'bg-ink text-oat border-ink on-ink' : 'bg-white text-ink border-ink'"
+                >
+                  <svg x-show="form.selected_completion === opt.value" class="w-4 h-4 text-oat flex-none" aria-hidden="true"><use href="#i-check"/></svg>
+                  <span x-text="opt.label"></span>
+                </button>
+              </template>
+            </div>
+          </fieldset>
+
+          <!-- Reps & Equipment -->
+          <div class="grid grid-cols-2 gap-3">
+            <div>
+              <label for="log-reps" class="block text-small font-semibold text-ink mb-1.5">Reps</label>
+              <div class="flex items-center gap-1.5">
+                <button type="button" @click="stepReps(-1)" aria-label="Decrease reps" class="w-12 h-14 flex-none rounded-md bg-white border-2 border-ink flex items-center justify-center text-ink">
+                  <svg class="w-5 h-5" aria-hidden="true"><use href="#i-minus"/></svg>
+                </button>
+                <input
+                  id="log-reps"
+                  type="number"
+                  inputmode="numeric"
+                  min="0"
+                  max="100"
+                  placeholder="—"
+                  x-model="form.completed_reps"
+                  aria-describedby="reps-help"
+                  class="field-input text-center px-1"
+                >
+                <button type="button" @click="stepReps(1)" aria-label="Increase reps" class="w-12 h-14 flex-none rounded-md bg-white border-2 border-ink flex items-center justify-center text-ink">
+                  <svg class="w-5 h-5" aria-hidden="true"><use href="#i-plus"/></svg>
+                </button>
+              </div>
+              <p id="reps-help" class="text-caption text-slate mt-1">Optional. Leave blank if you're not sure.</p>
+            </div>
+
+            <div>
+              <label for="log-equipment" class="block text-small font-semibold text-ink mb-1.5">Equipment</label>
+              <select id="log-equipment" x-model="form.equipment_used" aria-describedby="eq-help" class="field-select">
+                <option value="mat">Mat</option>
+                <option value="2 kg dumbbell">2 kg dumbbell</option>
+                <option value="resistance band">Resistance band</option>
+                <option value="other">Other</option>
+              </select>
+              <p id="eq-help" class="text-caption text-slate mt-1" x-text="`Prescribed: ${selectedSessionPrescribed()}`"></p>
+            </div>
+          </div>
+
+          <!-- Performed date -->
+          <div>
+            <label for="log-date" class="block text-small font-semibold text-ink mb-1.5">Which day did you do it?</label>
+            <input
+              id="log-date"
+              type="date"
+              x-model="form.performed_date"
+              aria-describedby="date-help"
+              class="field-input"
+            >
+            <p id="date-help" class="text-caption text-slate mt-1">Past dates are welcome. Future dates are blocked.</p>
+          </div>
+
+          <!-- How did it go? -->
+          <div>
+            <label for="log-text" class="block text-small font-semibold text-ink mb-1.5">How did it go?</label>
+            <textarea
+              id="log-text"
+              rows="4"
+              x-model="form.original_text"
+              placeholder="For example: I stopped halfway because of discomfort, or used a resistance band."
+              aria-describedby="text-help"
+              class="field-textarea"
+            ></textarea>
+            <div class="flex justify-between items-center mt-1">
+              <p id="text-help" class="text-caption text-slate">Optional notes in your own words.</p>
+              <p x-show="form.original_text.length >= 800" class="text-caption" :class="form.original_text.length > 1000 ? 'text-coral-ink font-semibold' : 'text-slate'">
+                <span x-text="form.original_text.length"></span> / 1,000 characters
+              </p>
+            </div>
+          </div>
+
+          <button type="submit" :disabled="submitting" class="btn btn--primary w-full">
+            <span x-text="submitting ? 'Saving…' : 'Save my log'"></span>
+          </button>
+        </form>
+      </template>
+    </section>
+
+    <!-- TAB 3: UPDATES -->
+    <section x-show="tab === 'updates'" x-cloak aria-label="Updates" class="space-y-6">
+      <h1 class="text-h1 font-display font-semibold text-ink">Updates</h1>
+
+      <!-- Needs your answer -->
+      <div class="space-y-3">
+        <h2 class="font-display font-semibold text-h2 text-ink">Needs your answer</h2>
+
+        <template x-if="pendingClarifications().length === 0 && answeredClarifications().length === 0 && expiredClarifications().length === 0">
+          <div class="bg-white rounded-lg p-5 text-center space-y-2">
+            <div class="flex justify-center">{{ sol_calm(84, "updates-empty-sol") }}</div>
+            <p class="text-body text-ink">Nothing new. We'll post here if we need anything.</p>
+          </div>
+        </template>
+
+        <!-- Pending clarification cards -->
+        <template x-for="c in pendingClarifications()" :key="c.id">
+          <div class="bg-white rounded-lg p-4 space-y-3">
+            <div class="flex items-center gap-2 text-small font-semibold text-ink">
+              <svg class="w-5 h-5 text-sky-ink flex-none" aria-hidden="true"><use href="#i-circle-help"/></svg>
+              <span>A quick question</span>
+            </div>
+            <p class="text-body text-ink" x-text="c.question"></p>
+
+            <div class="space-y-2" role="radiogroup" :aria-label="c.question">
+              <template x-for="opt in c.options" :key="opt">
+                <button
+                  type="button"
+                  role="radio"
+                  :aria-checked="clarifDrafts[c.id] === opt"
+                  @click="clarifDrafts[c.id] = opt"
+                  class="w-full min-h-[56px] px-4 py-2 rounded-md border-2 text-left text-body font-medium flex items-center justify-between gap-2 transition-transform active:scale-[0.98]"
+                  :class="clarifDrafts[c.id] === opt ? 'bg-ink text-oat border-ink on-ink' : 'bg-white text-ink border-ink'"
+                >
+                  <span x-text="opt"></span>
+                  <svg x-show="clarifDrafts[c.id] === opt" class="w-5 h-5 text-oat flex-none" aria-hidden="true"><use href="#i-check"/></svg>
+                </button>
+              </template>
+            </div>
+
+            <button
+              type="button"
+              :disabled="!clarifDrafts[c.id] || submittingClarif === c.id"
+              @click="sendAnswer(c)"
+              class="btn btn--primary w-full"
+            >
+              <span x-text="submittingClarif === c.id ? 'Sending…' : 'Send answer'"></span>
+            </button>
+          </div>
+        </template>
+
+        <!-- Recently answered / expired clarifications -->
+        <template x-for="c in answeredClarifications()" :key="'ans-' + c.id">
+          <div class="bg-white rounded-lg p-4 space-y-1">
+            <p class="text-body font-semibold text-ink" x-text="`Thanks. We've updated ${sessionDayLabel(c.planned_session_id)}.`"></p>
+            <p class="text-small text-slate" x-text="`Your answer: ${c.answer}`"></p>
+          </div>
+        </template>
+
+        <template x-for="c in expiredClarifications()" :key="'exp-' + c.id">
+          <div class="bg-white rounded-lg p-4 space-y-1">
+            <p class="text-body font-semibold text-ink">This one is closed. We've passed it to your clinician.</p>
+            <p class="text-small text-slate" x-text="sessionDayLabel(c.planned_session_id)"></p>
+          </div>
+        </template>
+      </div>
+
+      <!-- Your concerns -->
+      <div class="space-y-3">
+        <h2 class="font-display font-semibold text-h2 text-ink">Your concerns</h2>
+        <template x-if="data.concerns.length === 0">
+          <p class="bg-white rounded-lg p-4 text-small text-slate">No concerns reported.</p>
+        </template>
+        <template x-for="con in data.concerns" :key="con.id">
+          <div class="bg-white rounded-lg p-4 flex items-center justify-between gap-3">
+            <div>
+              <p class="text-body font-semibold text-ink">
+                <span x-text="sessionDayLabel(con.planned_session_id)"></span> ·
+                <span x-text="con.type === 'discomfort' ? 'Discomfort' : 'Plan request'"></span>
+              </p>
+              <p class="text-small text-slate mt-0.5" x-text="con.status_label"></p>
+            </div>
+            <span class="chip" :class="con.status === 'reviewed' ? 'chip--reviewed' : 'chip--review-open'">
+              <svg aria-hidden="true"><use :href="`#i-${con.status === 'reviewed' ? 'check' : 'eye'}`"/></svg>
+              <span x-text="con.status === 'reviewed' ? 'Reviewed' : 'Needs review'"></span>
+            </span>
+          </div>
+        </template>
+      </div>
+
+      <!-- Messages -->
+      <div class="space-y-3">
+        <h2 class="font-display font-semibold text-h2 text-ink">Messages</h2>
+        <template x-if="data.messages.length === 0">
+          <p class="bg-white rounded-lg p-4 text-small text-slate">No messages yet.</p>
+        </template>
+        <template x-for="msg in data.messages" :key="msg.id">
+          <div class="agent-card space-y-1">
+            <div class="flex items-center gap-2 text-caption text-slate">
+              <svg class="w-4 h-4 text-evergreen flex-none" aria-hidden="true"><use :href="`#i-${messageIcon(msg.kind)}`"/></svg>
+              <span class="font-semibold text-ink" x-text="messageLabel(msg.kind)"></span>
+              <span>·</span>
+              <span x-text="formatShortDt(msg.created_at)"></span>
+            </div>
+            <p class="text-body text-ink" x-text="msg.body"></p>
+          </div>
+        </template>
+      </div>
+    </section>
+
+    {% if demo_mode %}
+    {# Demo tools pill (only rendered when demo_mode is active) #}
+    <div class="mt-6 flex justify-center">
+      <button type="button" @click="demoSheetOpen = true" class="btn btn--soft">
+        <svg class="w-4 h-4" aria-hidden="true"><use href="#i-wrench"/></svg>
+        <span>Demo tools</span>
+      </button>
+    </div>
+    {% endif %}
+
+    <!-- Legal footer -->
+    <footer class="mt-8 pt-4 border-t-2 border-mist text-center text-caption text-slate">
+      Simulated data. Not a medical device.
+    </footer>
+  </main>
+
+  <!-- Toast (above tab bar) -->
+  <div
+    x-show="toast"
+    x-cloak
+    role="status"
+    aria-live="polite"
+    class="fixed bottom-20 left-1/2 -translate-x-1/2 z-40 max-w-[390px] w-[calc(100%-32px)] bg-ink text-oat rounded-lg px-4 py-3 flex items-center justify-between gap-3 anim-fade on-ink"
+  >
+    <span class="text-small font-medium" x-text="toast"></span>
+    <button type="button" @click="toast = ''" aria-label="Dismiss notification" class="w-10 h-10 flex items-center justify-center rounded-full text-oat">
+      <svg class="w-4 h-4" aria-hidden="true"><use href="#i-x"/></svg>
+    </button>
+  </div>
+
+  <!-- Fixed Bottom Tab Bar -->
+  <nav
+    aria-label="Main"
+    class="fixed bottom-0 inset-x-0 z-30 bg-oat border-t-2 border-mist"
+    style="padding-bottom: env(safe-area-inset-bottom, 0px);"
+  >
+    <div class="max-w-[430px] mx-auto h-16 px-3 grid grid-cols-3 items-center gap-2">
+      <button
+        type="button"
+        @click="switchTab('plan')"
+        :aria-current="tab === 'plan' ? 'page' : null"
+        class="h-10 rounded-full flex items-center justify-center gap-1.5 text-small font-semibold transition-colors"
+        :class="tab === 'plan' ? 'bg-ink text-oat on-ink' : 'text-slate'"
+      >
+        <svg class="w-4 h-4 flex-none" aria-hidden="true"><use href="#i-calendar-days"/></svg>
+        <span>Plan</span>
+      </button>
+
+      <button
+        type="button"
+        @click="switchTab('log')"
+        :aria-current="tab === 'log' ? 'page' : null"
+        class="h-10 rounded-full flex items-center justify-center gap-1.5 text-small font-semibold transition-colors"
+        :class="tab === 'log' ? 'bg-ink text-oat on-ink' : 'text-slate'"
+      >
+        <svg class="w-4 h-4 flex-none" aria-hidden="true"><use href="#i-square-pen"/></svg>
+        <span>Log</span>
+      </button>
+
+      <button
+        type="button"
+        @click="switchTab('updates')"
+        :aria-current="tab === 'updates' ? 'page' : null"
+        :aria-label="updatesBadge() > 0 ? `Updates, ${updatesBadge()} new` : 'Updates'"
+        class="h-10 rounded-full flex items-center justify-center gap-1.5 text-small font-semibold transition-colors"
+        :class="tab === 'updates' ? 'bg-ink text-oat on-ink' : 'text-slate'"
+      >
+        <svg class="w-4 h-4 flex-none" aria-hidden="true"><use href="#i-bell"/></svg>
+        <span>Updates</span>
+        <span
+          x-show="updatesBadge() > 0"
+          class="min-w-[20px] h-5 px-1.5 rounded-full text-caption font-semibold inline-flex items-center justify-center tabular-nums"
+          :class="tab === 'updates' ? 'bg-oat text-ink' : 'bg-ink text-oat'"
+          x-text="updatesBadge()"
+        ></span>
+      </button>
+    </div>
+  </nav>
+
+  <!-- Session Detail Bottom Sheet ("What we have for this day") -->
+  <div
+    x-show="detailSession"
+    x-cloak
+    @keydown.escape.window="detailSession = null"
+    class="fixed inset-0 z-50 flex items-end justify-center bg-ink/60 anim-fade"
+    role="dialog"
+    aria-modal="true"
+    aria-labelledby="detail-sheet-title"
+  >
+    <div class="w-full max-w-[430px] bg-oat rounded-t-xl p-5 space-y-4 max-h-[85vh] overflow-y-auto anim-slide" @click.outside="detailSession = null">
+      <div class="w-10 h-1 bg-mist rounded-full mx-auto" aria-hidden="true"></div>
+      <div class="flex items-start justify-between gap-2">
+        <div>
+          <p class="text-small text-slate" x-text="detailSession ? formatDayHeader(detailSession.scheduled_date) : ''"></p>
+          <h2 id="detail-sheet-title" class="font-display font-semibold text-h2 text-ink">What we have for this day</h2>
+        </div>
+        <button type="button" @click="detailSession = null" aria-label="Close details" class="w-12 h-12 rounded-full bg-white flex items-center justify-center text-ink">
+          <svg class="w-5 h-5" aria-hidden="true"><use href="#i-x"/></svg>
+        </button>
+      </div>
+
+      <template x-if="detailSession">
+        <div class="space-y-3">
+          <p class="text-small text-slate">
+            Prescribed: <span x-text="shortExercise(detailSession.exercise_name)"></span> · <span x-text="detailSession.target_reps"></span> reps · <span x-text="detailSession.prescribed_equipment"></span>
+          </p>
+          <template x-if="detailSession.evidence_items.length === 0">
+            <p class="bg-white rounded-lg p-4 text-small text-slate">No activity or report recorded for this day yet.</p>
+          </template>
+          <template x-for="(ev, idx) in detailSession.evidence_items" :key="idx">
+            <div class="bg-white rounded-lg p-4 space-y-1">
+              <p class="text-small font-semibold text-ink" x-text="ev.label"></p>
+              <p class="text-body text-ink whitespace-pre-wrap" x-text="ev.detail"></p>
+            </div>
+          </template>
+          <button type="button" @click="openLogForSession(detailSession)" class="btn btn--primary w-full">Log for this day</button>
+        </div>
+      </template>
+    </div>
+  </div>
+
+  {% if demo_mode %}
+  <!-- Demo Tools Bottom Sheet (Patient View) -->
+  <div
+    x-show="demoSheetOpen"
+    x-cloak
+    @keydown.escape.window="demoSheetOpen = false"
+    class="fixed inset-0 z-50 flex items-end justify-center bg-ink/60 anim-fade"
+    role="dialog"
+    aria-modal="true"
+    aria-labelledby="demo-sheet-title"
+  >
+    <div class="w-full max-w-[430px] bg-oat rounded-t-xl p-5 space-y-4 max-h-[85vh] overflow-y-auto anim-slide" @click.outside="demoSheetOpen = false">
+      <div class="w-10 h-1 bg-mist rounded-full mx-auto" aria-hidden="true"></div>
+      <div class="flex items-start justify-between gap-2">
+        <div>
+          <p class="text-caption text-slate">Demo tools. Not part of the product.</p>
+          <h2 id="demo-sheet-title" class="font-display font-semibold text-h2 text-ink">Simulation controls</h2>
+        </div>
+        <button type="button" @click="demoSheetOpen = false" aria-label="Close demo tools" class="w-12 h-12 rounded-full bg-white flex items-center justify-center text-ink">
+          <svg class="w-5 h-5" aria-hidden="true"><use href="#i-x"/></svg>
+        </button>
+      </div>
+
+      <p class="text-small text-slate" x-text="`Simulated clock: ${formatFullClock()}`"></p>
+      <div class="sr-only" aria-live="polite" x-text="scenarioStatus"></div>
+      <p x-show="scenarioStatus" class="bg-white rounded-md p-3 text-small text-ink" x-text="scenarioStatus"></p>
+
+      <div class="grid grid-cols-2 gap-2">
+        <button type="button" @click="simMeeraStep1()" class="btn btn--soft text-small px-3">Phone uploads Mon twice</button>
+        <button type="button" @click="simMeeraStep2()" class="btn btn--soft text-small px-3">Meera reports Tue pain</button>
+        <button type="button" @click="simRunMeeraFull()" class="btn btn--primary col-span-2 text-small">Run full Meera scenario</button>
+        <button type="button" @click="simAdvanceEod()" class="btn btn--soft text-small px-3">Advance to end of day</button>
+        <button type="button" @click="simSweep()" class="btn btn--soft text-small px-3">Run sweep now</button>
+        <button type="button" @click="resetConfirmOpen = true" class="btn btn--careful col-span-2 text-small">Reset demo data</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Reset Confirmation Dialog -->
+  <div
+    x-show="resetConfirmOpen"
+    x-cloak
+    @keydown.escape.window="resetConfirmOpen = false"
+    class="fixed inset-0 z-50 flex items-center justify-center p-4 bg-ink/60 anim-fade"
+    role="dialog"
+    aria-modal="true"
+    aria-labelledby="reset-dlg-title"
+  >
+    <div class="w-full max-w-[390px] bg-oat rounded-xl p-6 space-y-4">
+      <h2 id="reset-dlg-title" class="font-display font-semibold text-h2 text-ink">Reset demo data?</h2>
+      <p class="text-body text-ink">This restores the seeded week. Saved public source copies are kept.</p>
+      <div class="flex gap-3">
+        <button type="button" @click="resetConfirmOpen = false" class="btn btn--secondary flex-1" x-ref="keepBtn">Keep current data</button>
+        <button type="button" @click="simReset()" class="btn btn--careful flex-1">Reset demo data</button>
+      </div>
+    </div>
+  </div>
+  {% endif %}
+</div>
+
+<script id="initial-patient-data" type="application/json">{{ initial_json | tojson }}</script>
+<script>
+  function patientApp() {
+    const initial = JSON.parse(document.getElementById('initial-patient-data').textContent);
+    return {
+      data: initial,
+      tab: 'plan',
+      loading: false,
+      loadError: false,
+      submitting: false,
+      submittingClarif: null,
+      formError: '',
+      logResult: null,
+      detailSession: null,
+      demoSheetOpen: false,
+      resetConfirmOpen: false,
+      scenarioStatus: '',
+      toast: '',
+      toastTimer: null,
+      clarifDrafts: {},
+      completionOptions: [
+        { value: 'completed', label: 'Completed' },
+        { value: 'partial', label: 'Part of it' },
+        { value: 'not_done', label: "Didn't do it" }
+      ],
+      form: {
+        planned_session_id: '',
+        selected_completion: null,
+        completed_reps: '',
+        equipment_used: 'mat',
+        performed_date: '',
+        original_text: ''
+      },
+      init() {
+        this.resetFormDefaults();
+      },
+      resetFormDefaults() {
+        const todayStr = this.data.sim_now.slice(0, 10);
+        const todaySess = this.data.sessions.find(s => s.scheduled_date === todayStr) || this.data.sessions[0];
+        this.form = {
+          planned_session_id: todaySess ? todaySess.planned_session_id : '',
+          selected_completion: null,
+          completed_reps: '',
+          equipment_used: todaySess ? todaySess.prescribed_equipment : 'mat',
+          performed_date: todaySess ? todaySess.scheduled_date : todayStr,
+          original_text: ''
+        };
+        this.formError = '';
+      },
+      onSessionPicked() {
+        const s = this.data.sessions.find(x => x.planned_session_id === this.form.planned_session_id);
+        if (s) {
+          this.form.equipment_used = s.prescribed_equipment;
+          this.form.performed_date = s.scheduled_date;
+        }
+      },
+      selectedSessionPrescribed() {
+        const s = this.data.sessions.find(x => x.planned_session_id === this.form.planned_session_id);
+        return s ? s.prescribed_equipment : 'mat';
+      },
+      stepReps(delta) {
+        const current = this.form.completed_reps === '' ? 0 : parseInt(this.form.completed_reps, 10);
+        const next = Math.max(0, Math.min(100, (isNaN(current) ? 0 : current) + delta));
+        this.form.completed_reps = String(next);
+      },
+      switchTab(t) {
+        this.tab = t;
+        if (t !== 'log') this.formError = '';
+      },
+      showToast(msg) {
+        if (!msg) return;
+        this.toast = msg;
+        clearTimeout(this.toastTimer);
+        this.toastTimer = setTimeout(() => { this.toast = ''; }, 5000);
+      },
+      async refreshWeek() {
+        this.loading = true;
+        this.loadError = false;
+        try {
+          const res = await fetch(`/api/patients/${this.data.patient.id}/week`);
+          if (!res.ok) throw new Error('Failed');
+          this.data = await res.json();
+        } catch (e) {
+          this.loadError = true;
+        } finally {
+          this.loading = false;
+        }
+      },
+      async submitLog() {
+        this.formError = '';
+        const text = this.form.original_text || '';
+        if (text.length > 1000) {
+          this.formError = "That's a bit long. Please keep it under 1,000 characters.";
+          return;
+        }
+        const todayStr = this.data.sim_now.slice(0, 10);
+        if (this.form.performed_date && this.form.performed_date > todayStr) {
+          this.formError = "That day hasn't happened yet. Pick today or an earlier day.";
+          return;
+        }
+        let repsVal = null;
+        if (this.form.completed_reps !== '' && this.form.completed_reps !== null) {
+          repsVal = parseInt(this.form.completed_reps, 10);
+          if (isNaN(repsVal) || repsVal < 0 || repsVal > 100) {
+            this.formError = 'Reps can be 0 to 100. Please check the number.';
+            return;
+          }
+        }
+        if (!text.trim() && !this.form.selected_completion && repsVal === null) {
+          this.formError = 'Pick what happened or write a short note first.';
+          return;
+        }
+        this.submitting = true;
+        try {
+          const res = await fetch(`/api/patients/${this.data.patient.id}/log`, {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({
+              planned_session_id: this.form.planned_session_id,
+              selected_completion: this.form.selected_completion,
+              completed_reps: repsVal,
+              equipment_used: this.form.equipment_used,
+              performed_date: this.form.performed_date || null,
+              original_text: text
+            })
+          });
+          const payload = await res.json();
+          if (!res.ok) {
+            this.formError = payload.detail || "We couldn't save that. Check your connection and try again. Your answers are still here.";
+            return;
+          }
+          this.data = payload.week;
+          this.logResult = payload;
+          this.showToast(payload.toast || 'Saved.');
+        } catch (e) {
+          this.formError = "We couldn't save that. Check your connection and try again. Your answers are still here.";
+        } finally {
+          this.submitting = false;
+        }
+      },
+      backToPlan() {
+        this.logResult = null;
+        this.resetFormDefaults();
+        this.tab = 'plan';
+      },
+      resetLogForm() {
+        this.logResult = null;
+        this.resetFormDefaults();
+      },
+      openSessionDetail(sess) {
+        this.detailSession = sess;
+      },
+      openLogForSession(sess) {
+        this.detailSession = null;
+        this.logResult = null;
+        this.form.planned_session_id = sess.planned_session_id;
+        this.form.equipment_used = sess.prescribed_equipment;
+        this.form.performed_date = sess.scheduled_date;
+        this.tab = 'log';
+      },
+      pendingClarifications() {
+        return (this.data.clarifications || []).filter(c => c.status === 'pending');
+      },
+      answeredClarifications() {
+        return (this.data.clarifications || []).filter(c => c.status === 'answered');
+      },
+      expiredClarifications() {
+        return (this.data.clarifications || []).filter(c => c.status === 'expired');
+      },
+      updatesBadge() {
+        const pending = this.pendingClarifications().length;
+        const openConcerns = (this.data.concerns || []).filter(c => c.status === 'open').length;
+        return pending + openConcerns;
+      },
+      async sendAnswer(clarif) {
+        const ans = this.clarifDrafts[clarif.id];
+        if (!ans) return;
+        this.submittingClarif = clarif.id;
+        try {
+          const res = await fetch(`/api/patients/${this.data.patient.id}/clarifications/${clarif.id}/answer`, {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({ answer: ans })
+          });
+          const payload = await res.json();
+          if (res.ok) {
+            this.data = payload.week;
+            this.showToast(payload.toast || 'Answer sent.');
+          }
+        } finally {
+          this.submittingClarif = null;
+        }
+      },
+      greetingText() {
+        const hr = parseInt(this.data.sim_now.slice(11, 13), 10);
+        const prefix = hr < 12 ? 'Good morning' : (hr < 17 ? 'Good afternoon' : 'Good evening');
+        return `${prefix}, ${this.data.patient.name}`;
+      },
+      clockLabel() {
+        const d = new Date(this.data.sim_now);
+        const days = ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'];
+        const months = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
+        const hh = this.data.sim_now.slice(11, 16);
+        return `${days[d.getDay()]} ${d.getDate()} ${months[d.getMonth()]} · ${hh}`;
+      },
+      formatFullClock() {
+        return `${this.clockLabel()} IST`;
+      },
+      isToday(isoDate) {
+        return isoDate === this.data.sim_now.slice(0, 10);
+      },
+      formatDayHeader(isoDate) {
+        const d = new Date(isoDate + 'T12:00:00+05:30');
+        const days = ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'];
+        const months = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
+        return `${days[d.getDay()]} ${d.getDate()} ${months[d.getMonth()]}`;
+      },
+      sessionDayLabel(sessId) {
+        const s = (this.data.sessions || []).find(x => x.planned_session_id === sessId);
+        return s ? this.formatDayHeader(s.scheduled_date) : sessId;
+      },
+      formatShortDt(isoStr) {
+        if (!isoStr) return '';
+        const d = new Date(isoStr);
+        const days = ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'];
+        return `${days[d.getDay()]} ${isoStr.slice(11, 16)}`;
+      },
+      shortExercise(name) {
+        return name ? name.split(':')[0] : '';
+      },
+      ringSegments() {
+        const total = Math.max(1, this.data.summary.total_sessions || 5);
+        const circ = 2 * Math.PI * 40;
+        const gap = 8;
+        const step = circ / total;
+        const arc = Math.max(4, step - gap);
+        const done = this.data.summary.completed || 0;
+        return Array.from({ length: total }, (_, i) => ({
+          filled: i < done,
+          arc,
+          offset: i * step
+        }));
+      },
+      completionChipClass(comp) {
+        return {
+          completed: 'chip--completed',
+          partial: 'chip--partial',
+          unknown: 'chip--awaiting',
+          not_done: 'chip--not-done',
+          due_today: 'chip--due-today',
+          upcoming: 'chip--upcoming'
+        }[comp] || 'chip--upcoming';
+      },
+      completionIcon(comp) {
+        return {
+          completed: 'circle-check',
+          partial: 'contrast',
+          unknown: 'circle-help',
+          not_done: 'circle-minus',
+          due_today: 'circle-dot',
+          upcoming: 'calendar'
+        }[comp] || 'calendar';
+      },
+      completionChipLabel(sess) {
+        if (sess.completion === 'completed') return 'Completed';
+        if (sess.completion === 'partial') return sess.completion_pct !== null ? `Partial ${sess.completion_pct}%` : 'Partial';
+        if (sess.completion === 'unknown') return 'Awaiting clarification';
+        if (sess.completion === 'not_done') return 'Confirmed not done';
+        if (sess.completion === 'due_today') return 'Due today';
+        return 'Upcoming';
+      },
+      messageIcon(kind) {
+        return {
+          clarification: 'circle-help',
+          reminder: 'bell',
+          info: 'info',
+          escalation_notice: 'circle-alert',
+          clinician_request: 'square-pen'
+        }[kind] || 'info';
+      },
+      messageLabel(kind) {
+        return {
+          clarification: 'Agent question',
+          reminder: 'Reminder',
+          info: 'Info',
+          escalation_notice: 'Sent to clinician',
+          clinician_request: 'Message from Dr. Rao'
+        }[kind] || 'Message';
+      },
+      async simMeeraStep1() {
+        const res = await fetch('/api/sim/meera-step1', { method: 'POST' });
+        const d = await res.json();
+        await this.refreshWeek();
+        this.showToast(d.toast || 'Counted once.');
+      },
+      async simMeeraStep2() {
+        const res = await fetch('/api/sim/meera-step2', { method: 'POST' });
+        await this.refreshWeek();
+        this.showToast('Discomfort report saved.');
+      },
+      async simRunMeeraFull() {
+        this.scenarioStatus = 'Step 1 of 3: Resetting week…';
+        await fetch('/api/sim/reset', { method: 'POST' });
+        await this.refreshWeek();
+        await new Promise(r => setTimeout(r, 800));
+        this.scenarioStatus = 'Step 2 of 3: Phone uploading Monday twice…';
+        const s1 = await fetch('/api/sim/meera-step1', { method: 'POST' }).then(r => r.json());
+        await this.refreshWeek();
+        this.showToast(s1.toast || 'Counted once.');
+        await new Promise(r => setTimeout(r, 900));
+        this.scenarioStatus = 'Step 3 of 3: Recording Tuesday discomfort report…';
+        await fetch('/api/sim/meera-step2', { method: 'POST' });
+        await this.refreshWeek();
+        this.scenarioStatus = 'Scenario complete. Mon counted once; Tue needs clinician review.';
+      },
+      async simAdvanceEod() {
+        const res = await fetch('/api/sim/advance-eod', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ patient_id: this.data.patient.id })
+        });
+        const d = await res.json();
+        await this.refreshWeek();
+        this.showToast(d.toast);
+      },
+      async simSweep() {
+        const res = await fetch('/api/sim/sweep', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ patient_id: this.data.patient.id })
+        });
+        const d = await res.json();
+        await this.refreshWeek();
+        this.showToast(d.toast);
+      },
+      async simReset() {
+        this.resetConfirmOpen = false;
+        this.scenarioStatus = '';
+        this.logResult = null;
+        await fetch('/api/sim/reset', { method: 'POST' });
+        await this.refreshWeek();
+        this.showToast('Demo data reset.');
+      }
+    };
+  }
+</script>
+{% endblock %}

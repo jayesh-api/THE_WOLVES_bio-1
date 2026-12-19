@@ -1,0 +1,61 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>{% block title %}RehabTrack{% endblock %}</title>
+  <link rel="icon" type="image/svg+xml" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 200 200'%3E%3Crect width='200' height='200' rx='36' fill='%230E6B54'/%3E%3Cpath d='M24 118H64C76 118 80 60 98 60C118 60 112 150 132 150C146 150 148 100 160 98' fill='none' stroke='%23FFF6E9' stroke-width='18' stroke-linecap='round' stroke-linejoin='round'/%3E%3Ccircle cx='164' cy='96' r='22' fill='%23FFC247'/%3E%3C/svg%3E">
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Fredoka:wght@500;600&family=Poppins:wght@400;500;600&display=swap" rel="stylesheet">
+  <script src="https://cdn.tailwindcss.com"></script>
+  <script>
+    tailwind.config = {
+      theme: {
+        extend: {
+          colors: {
+            oat: '#FFF6E9',
+            ink: '#1F2A44',
+            slate: '#555B78',
+            evergreen: '#0E6B54',
+            mist: '#E8EAF1',
+            sky: { DEFAULT: '#8ACBF7', soft: '#DDF0FD', ink: '#1B6AA5' },
+            coral: { DEFAULT: '#FF8468', soft: '#FFE0D6', ink: '#B3402A' },
+            dusk: { DEFAULT: '#9AA3F5', soft: '#E4E7FB', ink: '#454EA8' },
+            leaf: { DEFAULT: '#3CC796', soft: '#D3F3E4', ink: '#12664A' },
+            sun: { DEFAULT: '#FFC247', soft: '#FFEFC9', ink: '#7A5500' }
+          },
+          fontFamily: {
+            display: ['Fredoka', 'Poppins', 'ui-rounded', 'system-ui', 'sans-serif'],
+            sans: ['Poppins', 'Segoe UI', 'system-ui', 'sans-serif']
+          },
+          fontSize: {
+            caption: ['12px', '16px'],
+            small: ['14px', '21px'],
+            body: ['16px', '26px'],
+            h2: ['20px', '26px'],
+            h1: ['28px', '34px']
+          },
+          borderRadius: {
+            md: '14px',
+            card: '16px',
+            lg: '24px',
+            xl: '32px'
+          },
+          boxShadow: {
+            pop: '4px 4px 0 0 #FFC247'
+          }
+        }
+      }
+    };
+  </script>
+  <link rel="stylesheet" href="/static/styles.css">
+  <script defer src="https://cdn.jsdelivr.net/npm/alpinejs@3.14.8/dist/cdn.min.js"></script>
+  {% block head_extra %}{% endblock %}
+</head>
+<body class="bg-oat text-ink min-h-screen flex flex-col">
+  <a href="#main-content" class="skip-link">Skip to main content</a>
+  {% include "_icons.html" %}
+  {% block body %}{% endblock %}
+</body>
+</html>

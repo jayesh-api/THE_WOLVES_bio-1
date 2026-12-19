@@ -1,0 +1,59 @@
+{% macro icon(name, cls="w-4 h-4") -%}
+<svg class="{{ cls }}" aria-hidden="true" focusable="false"><use href="#i-{{ name }}"/></svg>
+{%- endmacro %}
+
+{% macro brand_mark(size=24) -%}
+<svg width="{{ size }}" height="{{ size }}" viewBox="0 0 200 200" aria-hidden="true" focusable="false">
+  <path d="M24 118H64C76 118 80 60 98 60C118 60 112 150 132 150C146 150 148 100 160 98" fill="none" stroke="#0E6B54" stroke-width="18" stroke-linecap="round" stroke-linejoin="round"/>
+  <circle cx="164" cy="96" r="22" fill="#FFC247"/>
+</svg>
+{%- endmacro %}
+
+{% macro brand_lockup() -%}
+<span class="inline-flex items-center gap-2">
+  {{ brand_mark(26) }}
+  <span class="font-display font-semibold text-h2 tracking-[-0.01em] text-ink">RehabTrack</span>
+</span>
+{%- endmacro %}
+
+{% macro chip(kind, label, icon_name) -%}
+<span class="chip chip--{{ kind }}">
+  <svg aria-hidden="true" focusable="false"><use href="#i-{{ icon_name }}"/></svg>
+  <span>{{ label }}</span>
+</span>
+{%- endmacro %}
+
+{% macro sol_happy(size=128, prefix="solh") -%}
+<svg width="{{ size }}" height="{{ size }}" viewBox="0 0 200 200" aria-hidden="true" focusable="false">
+  <defs><circle id="{{ prefix }}-shape" cx="100" cy="100" r="62"/></defs>
+  <g>
+    <use href="#{{ prefix }}-shape" fill="#E8EAF1" stroke="#E8EAF1" stroke-width="22" stroke-linejoin="round" transform="translate(3 5)"/>
+    <use href="#{{ prefix }}-shape" fill="#fff" stroke="#fff" stroke-width="22" stroke-linejoin="round"/>
+    <use href="#{{ prefix }}-shape" fill="#FFC247"/>
+  </g>
+  <g transform="translate(4 -2)" fill="none" stroke="#1F2A44" stroke-width="7" stroke-linecap="round" stroke-linejoin="round">
+    <path d="M74 90q10 11 20 0M108 90q10 11 20 0M82 114q19 20 38 0"/>
+  </g>
+</svg>
+{%- endmacro %}
+
+{% macro sol_calm(size=96, prefix="solc") -%}
+<svg width="{{ size }}" height="{{ size }}" viewBox="0 0 200 200" aria-hidden="true" focusable="false">
+  <defs><circle id="{{ prefix }}-shape" cx="100" cy="100" r="62"/></defs>
+  <g>
+    <use href="#{{ prefix }}-shape" fill="#E8EAF1" stroke="#E8EAF1" stroke-width="22" stroke-linejoin="round" transform="translate(3 5)"/>
+    <use href="#{{ prefix }}-shape" fill="#fff" stroke="#fff" stroke-width="22" stroke-linejoin="round"/>
+    <use href="#{{ prefix }}-shape" fill="#FFC247"/>
+  </g>
+  <g transform="translate(4 -2)" fill="none" stroke="#1F2A44" stroke-width="7" stroke-linecap="round" stroke-linejoin="round">
+    <path d="M74 94q10 8 20 0M108 94q10 8 20 0M91 120q10 7 20 0"/>
+  </g>
+</svg>
+{%- endmacro %}
+
+{% macro safety_panel(text) -%}
+<section role="alert" class="bg-ink text-oat rounded-xl p-6 flex items-start gap-4 on-ink" tabindex="-1">
+  <svg class="w-6 h-6 text-oat flex-none mt-0.5" aria-hidden="true" focusable="false"><use href="#i-triangle-alert"/></svg>
+  <h2 class="font-display font-semibold text-h2 text-oat">{{ text }}</h2>
+</section>
+{%- endmacro %}

@@ -1,0 +1,103 @@
+{% extends "base.html" %}
+{% from "_macros.html" import brand_lockup, sol_happy %}
+
+{% block title %}RehabTrack — Choose a demo user{% endblock %}
+
+{% block body %}
+<main id="main-content" class="flex-1 w-full max-w-[430px] mx-auto px-4 pt-6 pb-8 flex flex-col justify-between">
+  <div>
+    <!-- Bright Meadow Hero (sign-in only) -->
+    <div class="relative rounded-lg overflow-hidden mb-6 bg-leaf-soft h-36 flex items-end justify-between px-4 pb-3" aria-hidden="true">
+      <svg class="absolute inset-0 w-full h-full" viewBox="0 0 300 200" preserveAspectRatio="xMidYMid slice">
+        <rect width="300" height="200" fill="#D3F3E4"/>
+        <path d="M0 92Q75 62 150 84T300 72V200H0Z" fill="#3CC796"/>
+        <path d="M0 148Q90 118 170 140T300 130V200H0Z" fill="#0E6B54"/>
+      </svg>
+      <svg class="relative z-10 w-44 h-16" viewBox="0 0 360 120">
+        <g fill="none" stroke-width="9" stroke-linecap="round" stroke-linejoin="round">
+          <path stroke="#555B78" d="M22 86C6 40 60 12 80 40C98 68 20 96 38 46C50 14 96 38 66 78C46 100 16 70 56 50"/>
+          <path stroke="#FFF6E9" d="M140 84C134 30 184 24 190 56C196 90 150 92 158 58C164 36 190 30 214 34"/>
+          <path stroke="#FFF6E9" d="M262 92C256 46 300 30 318 58C332 80 296 96 288 74C282 56 308 40 334 36"/>
+        </g>
+        <circle cx="336" cy="36" r="13" fill="#FFC247"/>
+      </svg>
+      <div class="relative z-10 -mb-2 rotate-6">
+        {{ sol_happy(84, "signin-sol") }}
+      </div>
+    </div>
+
+    <div class="mb-4">
+      {{ brand_lockup() }}
+    </div>
+
+    <h1 class="text-h1 font-display font-semibold text-ink mb-2">
+      Choose a <span class="inline-block bg-sun px-2.5 py-0.5 rounded-md rotate-2 text-ink">demo</span> user
+    </h1>
+    <p class="text-small text-slate mb-6">No password needed. Simulated data.</p>
+
+    <div class="space-y-3" x-data="signInView()">
+      {% set avatar_tints = ["bg-leaf-soft", "bg-sky-soft", "bg-sun-soft", "bg-dusk-soft"] %}
+      {% for u in users %}
+      {% set tint = avatar_tints[loop.index0 % 4] %}
+      <button
+        type="button"
+        @click="pickUser('{{ u.id }}')"
+        :disabled="busy"
+        class="w-full min-h-[72px] bg-white rounded-lg px-4 py-3 flex items-center justify-between text-left border-2 border-transparent hover:border-ink transition-transform active:scale-[0.98] {% if loop.first %}shadow-pop{% endif %}"
+      >
+        <span class="flex items-center gap-3">
+          <span class="w-11 h-11 rounded-full {{ tint }} text-ink font-display font-semibold text-h2 flex items-center justify-center flex-none" aria-hidden="true">
+            {{ u.display_name[0] }}
+          </span>
+          <span>
+            <span class="block text-body font-semibold text-ink leading-tight">{{ u.display_name }}</span>
+            <span class="block text-small text-slate mt-0.5">{{ "Clinician" if u.role == "clinician" else "Patient" }}</span>
+          </span>
+        </span>
+        <span class="text-small font-semibold text-evergreen">Open</span>
+      </button>
+      {% endfor %}
+
+      <div x-show="error" x-cloak role="alert" class="field-error-box">
+        <svg class="w-4 h-4 text-coral-ink flex-none mt-0.5" aria-hidden="true"><use href="#i-circle-alert"/></svg>
+        <span x-text="error"></span>
+      </div>
+    </div>
+  </div>
+
+  <footer class="mt-8 pt-4 border-t-2 border-mist text-center text-caption text-slate">
+    Simulated data. Not a medical device.
+  </footer>
+</main>
+
+<script>
+  function signInView() {
+    return {
+      busy: false,
+      error: '',
+      async pickUser(userId) {
+        this.busy = true;
+        this.error = '';
+        try {
+          const res = await fetch('/api/auth/switch', {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({ user_id: userId })
+          });
+          const data = await res.json();
+          if (!res.ok) {
+            this.error = data.detail || 'Could not switch user.';
+            this.busy = false;
+            return;
+          }
+          const qs = window.location.search || '';
+          window.location.href = data.redirect + qs;
+        } catch (err) {
+          this.error = 'Connection error. Please try again.';
+          this.busy = false;
+        }
+      }
+    };
+  }
+</script>
+{% endblock %}

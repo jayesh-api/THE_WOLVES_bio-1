@@ -1,0 +1,17 @@
+{% extends "base.html" %}
+{% from "_macros.html" import brand_lockup %}
+
+{% block title %}RehabTrack — Clinician{% endblock %}
+
+{% block body %}
+<main id="main-content" class="max-w-[1280px] mx-auto px-4 py-6 space-y-6">
+  <header class="flex items-center justify-between">
+    {{ brand_lockup() }}
+    <a href="/" class="btn--link">Switch user</a>
+  </header>
+  <p class="text-body text-ink">Clinician view loading in Phase 6.</p>
+  <footer class="pt-4 border-t-2 border-mist text-center text-caption text-slate">
+    Simulated data. Not a medical device.
+  </footer>
+</main>
+{% endblock %}
