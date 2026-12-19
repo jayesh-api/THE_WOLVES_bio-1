@@ -26,16 +26,21 @@
 {%- endmacro %}
 
 <!-- Unified Single App Tray: Plan · Medications · Shop · Settings -->
-{% macro patient_single_tray(active_page="plan", demo_mode=true) -%}
+{% macro patient_single_tray(active_page="plan", demo_mode=true, mode="fixed") -%}
 {% set qs = "" if demo_mode else "?demo=0" %}
 <nav
   aria-label="Main navigation"
-  :class="isDesktopPhonePreview()
-    ? 'mt-5 -mx-4 -mb-4 bg-oat border-t-2 border-mist h-16 px-2 grid grid-cols-4 items-center gap-1'
-    : 'fixed bottom-0 inset-x-0 z-30 md:bottom-4 md:inset-x-auto md:left-1/2 md:-translate-x-1/2 md:w-full md:max-w-[520px] bg-oat/95 backdrop-blur-sm border-t-2 md:border-2 border-mist md:rounded-full md:shadow-pop'"
-  :style="isDesktopPhonePreview() ? '' : 'padding-bottom: env(safe-area-inset-bottom, 0px);'"
+  {% if mode == "docked" %}
+  x-show="isDesktopPhonePreview()"
+  x-cloak
+  class="mt-5 -mx-4 -mb-4 bg-oat border-t-2 border-mist h-16 px-2 grid grid-cols-4 items-center gap-1"
+  {% else %}
+  x-show="!isDesktopPhonePreview()"
+  class="fixed bottom-0 inset-x-0 z-30 md:bottom-4 md:inset-x-auto md:left-1/2 md:-translate-x-1/2 md:w-full md:max-w-[520px] bg-oat/95 backdrop-blur-sm border-t-2 md:border-2 border-mist md:rounded-full md:shadow-pop"
+  style="padding-bottom: env(safe-area-inset-bottom, 0px);"
+  {% endif %}
 >
-  <div :class="isDesktopPhonePreview() ? 'contents' : 'max-w-[520px] mx-auto h-16 px-2 grid grid-cols-4 items-center gap-1'">
+  <div class="{% if mode == 'docked' %}contents{% else %}max-w-[520px] mx-auto h-16 px-2 grid grid-cols-4 items-center gap-1{% endif %}">
     <!-- 1. Plan -->
     {% if active_page == "plan" %}
     <button

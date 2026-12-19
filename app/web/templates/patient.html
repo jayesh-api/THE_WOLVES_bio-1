@@ -818,15 +818,11 @@
     </footer>
 
     <!-- Phone Preview Docked Single Tray (inside phone frame) -->
-    <template x-if="isDesktopPhonePreview()">
-      {{ patient_single_tray("plan", demo_mode) }}
-    </template>
+    {{ patient_single_tray("plan", demo_mode, mode="docked") }}
   </main>
 
   <!-- Single Unified Tray: Plan · Medications · Shop · Settings -->
-  <template x-if="!isDesktopPhonePreview()">
-    {{ patient_single_tray("plan", demo_mode) }}
-  </template>
+  {{ patient_single_tray("plan", demo_mode, mode="fixed") }}
 
   <!-- Toast -->
   <div

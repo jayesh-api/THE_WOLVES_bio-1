@@ -166,15 +166,11 @@
     </footer>
 
     <!-- Phone Preview Docked Tray (inside phone frame) -->
-    <template x-if="isDesktopPhonePreview()">
-      {{ patient_single_tray("medications", demo_mode) }}
-    </template>
+    {{ patient_single_tray("medications", demo_mode, mode="docked") }}
   </main>
 
   <!-- Unified Single Tray (Desktop & Phone) -->
-  <template x-if="!isDesktopPhonePreview()">
-    {{ patient_single_tray("medications", demo_mode) }}
-  </template>
+  {{ patient_single_tray("medications", demo_mode, mode="fixed") }}
 
   <!-- Add Medication Modal -->
   <div x-show="addOpen" x-cloak @keydown.escape.window="addOpen = false" class="fixed inset-0 z-50 flex items-center justify-center p-4 bg-ink/60 anim-fade" role="dialog" aria-modal="true">

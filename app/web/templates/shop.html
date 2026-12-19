@@ -96,14 +96,10 @@
       <span>Demo rehab gear catalog. Always check with your clinician before changing prescribed tools.</span>
     </footer>
 
-    <template x-if="isDesktopPhonePreview()">
-      {{ patient_single_tray("shop", demo_mode) }}
-    </template>
+    {{ patient_single_tray("shop", demo_mode, mode="docked") }}
   </main>
 
-  <template x-if="!isDesktopPhonePreview()">
-    {{ patient_single_tray("shop", demo_mode) }}
-  </template>
+  {{ patient_single_tray("shop", demo_mode, mode="fixed") }}
 
   <!-- Bag Drawer -->
   <div x-show="bagOpen" x-cloak @keydown.escape.window="bagOpen = false" class="fixed inset-0 z-50 flex justify-end bg-ink/50 anim-fade" role="dialog" aria-modal="true">
