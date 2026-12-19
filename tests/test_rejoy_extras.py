@@ -307,5 +307,37 @@ def test_patient_plan_structure_and_interactive_day_schedule(clean_app_env) -> N
     assert parser.stack == []
 
 
+def test_pwa_standalone_manifest_sw_and_icons(clean_app_env) -> None:
+    app = create_app()
+    with TestClient(app) as client:
+        home = client.get("/")
+        assert home.status_code == 200
+        assert '<link rel="manifest" href="/manifest.webmanifest">' in home.text
+        assert 'name="apple-mobile-web-app-capable" content="yes"' in home.text
+        assert 'name="mobile-web-app-capable" content="yes"' in home.text
+
+        manifest_res = client.get("/manifest.webmanifest")
+        assert manifest_res.status_code == 200
+        assert "application/manifest+json" in manifest_res.headers["content-type"]
+        m = manifest_res.json()
+        assert m["display"] == "standalone"
+        assert m["scope"] == "/"
+        assert m["start_url"] == "/"
+        sizes = {icon["sizes"]: icon for icon in m["icons"]}
+        assert "192x192" in sizes
+        assert "512x512" in sizes
+        for icon in m["icons"]:
+            icon_res = client.get(icon["src"])
+            assert icon_res.status_code == 200
+            assert icon_res.content[:8] == b"\x89PNG\r\n\x1a\n"
+
+        sw_res = client.get("/sw.js")
+        assert sw_res.status_code == 200
+        assert "javascript" in sw_res.headers["content-type"]
+        assert sw_res.headers.get("service-worker-allowed") == "/"
+        assert "addEventListener('fetch'" in sw_res.text
+
+
+
 
 

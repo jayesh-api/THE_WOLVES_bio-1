@@ -3,7 +3,7 @@ from __future__ import annotations
 from pathlib import Path
 
 from fastapi import APIRouter, Depends, HTTPException, Request
-from fastapi.responses import HTMLResponse, RedirectResponse
+from fastapi.responses import HTMLResponse, JSONResponse, RedirectResponse, Response
 from fastapi.templating import Jinja2Templates
 from sqlalchemy import select
 from sqlalchemy.orm import Session
@@ -166,5 +166,86 @@ def clinician_page(
             "selected_patient": selected_payload,
             "demo_mode": _demo_mode(request),
             "olostep_configured": bool(settings.olostep_api_key),
+        },
+    )
+
+
+_PWA_SW_JS = """const REJOY_SW_VERSION = 'rejoy-sw-v1';
+
+self.addEventListener('install', () => {
+  self.skipWaiting();
+});
+
+self.addEventListener('activate', (event) => {
+  event.waitUntil(self.clients.claim());
+});
+
+self.addEventListener('fetch', (event) => {
+  const req = event.request;
+  if (req.method !== 'GET') return;
+  const url = new URL(req.url);
+  if (url.origin !== self.location.origin) return;
+  if (req.mode === 'navigate') {
+    event.respondWith(
+      fetch(req).catch(() =>
+        new Response(
+          '<!doctype html><html><body style="font-family:system-ui;background:#FFF6E9;color:#1F2A44;padding:32px;text-align:center;"><h2>You are offline</h2><p>Check your internet connection and tap Retry.</p><button onclick="location.reload()" style="padding:12px 20px;border-radius:999px;background:#0E6B54;color:#FFF6E9;border:0;font-weight:600;">Retry</button></body></html>',
+          { headers: { 'Content-Type': 'text/html; charset=utf-8' } }
+        )
+      )
+    );
+  }
+});
+"""
+
+
+@router.get("/manifest.webmanifest")
+def pwa_manifest() -> JSONResponse:
+    return JSONResponse(
+        content={
+            "id": "/",
+            "name": "Rejoy — Guided Recovery",
+            "short_name": "Rejoy",
+            "description": "Guided rehabilitation exercise plans, medication reminders, and clinician check-ins.",
+            "start_url": "/",
+            "scope": "/",
+            "display": "standalone",
+            "display_override": ["standalone", "minimal-ui"],
+            "background_color": "#FFF6E9",
+            "theme_color": "#FFF6E9",
+            "icons": [
+                {
+                    "src": "/static/icons/icon-192.png",
+                    "sizes": "192x192",
+                    "type": "image/png",
+                    "purpose": "any",
+                },
+                {
+                    "src": "/static/icons/icon-512.png",
+                    "sizes": "512x512",
+                    "type": "image/png",
+                    "purpose": "any",
+                },
+                {
+                    "src": "/static/icons/icon-maskable-512.png",
+                    "sizes": "512x512",
+                    "type": "image/png",
+                    "purpose": "maskable",
+                },
+            ],
+        },
+        media_type="application/manifest+json",
+        headers={"Cache-Control": "no-cache"},
+    )
+
+
+@router.get("/sw.js")
+def pwa_service_worker() -> Response:
+    return Response(
+        content=_PWA_SW_JS,
+        media_type="application/javascript",
+        headers={
+            "Service-Worker-Allowed": "/",
+            "Cache-Control": "no-cache",
         },
     )
