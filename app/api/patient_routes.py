@@ -23,6 +23,7 @@ from app.models import (
     Message,
     PatientReport,
     PlannedSession,
+    Setting,
     UploadLog,
     User,
 )
@@ -56,6 +57,10 @@ class LogFormRequest(BaseModel):
 
 class AnswerRequest(BaseModel):
     answer: str = Field(..., min_length=1, max_length=500)
+
+
+class PatientSettingsRequest(BaseModel):
+    layout: Literal["auto", "desktop", "phone"]
 
 
 def _friendly_dt_label(iso_str: str | None) -> str:
@@ -165,12 +170,17 @@ def _build_patient_payload(patient_id: str, db: Session) -> dict:
             )
 
     rules_cfg = load_clinic_rules()
+    layout_row = db.get(Setting, f"patient_layout:{patient_id}")
+    layout_pref = layout_row.value if layout_row and layout_row.value in ("auto", "desktop", "phone") else "auto"
     return {
         "patient": {
             "id": pat.id,
             "name": pat.name,
             "appointment_date": pat.appointment_date,
             "days_until_appointment": days_until,
+        },
+        "preferences": {
+            "layout": layout_pref,
         },
         "sim_now": format_dt(now_dt),
         "sessions": sessions,
@@ -421,4 +431,37 @@ def post_clarification_answer(
         **res,
         "toast": "Answer sent.",
         "week": week,
+    }
+
+
+@router.get("/{patient_id}/settings")
+def get_patient_settings(
+    patient_id: str,
+    user: User = Depends(get_current_user),
+    db: Session = Depends(get_db),
+) -> dict:
+    require_patient_access(patient_id, user, db)
+    row = db.get(Setting, f"patient_layout:{patient_id}")
+    layout_val = row.value if row and row.value in ("auto", "desktop", "phone") else "auto"
+    return {"layout": layout_val}
+
+
+@router.post("/{patient_id}/settings")
+def update_patient_settings(
+    patient_id: str,
+    body: PatientSettingsRequest,
+    user: User = Depends(get_current_user),
+    db: Session = Depends(get_db),
+) -> dict:
+    require_patient_access(patient_id, user, db)
+    key = f"patient_layout:{patient_id}"
+    row = db.get(Setting, key)
+    if row is None:
+        db.add(Setting(key=key, value=body.layout))
+    else:
+        row.value = body.layout
+    db.commit()
+    return {
+        "layout": body.layout,
+        "toast": "Settings saved.",
     }

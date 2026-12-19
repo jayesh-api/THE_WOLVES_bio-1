@@ -12,7 +12,7 @@
   <main
     id="main-content"
     class="flex-1 w-full mx-auto transition-all"
-    :class="isDesktopLayout() ? 'max-w-[1160px] px-4 lg:px-6 pt-5 pb-12' : (isDesktopPhonePreview() ? 'max-w-[430px] my-6 p-4 rejoy-phone-frame pb-4 relative overflow-hidden' : 'max-w-[430px] px-4 pt-4 pb-28')"
+    :class="isDesktopLayout() ? (isWideGrid() ? 'max-w-[1160px] px-4 md:px-6 pt-5 pb-12' : 'max-w-[540px] px-4 pt-5 pb-12') : (isDesktopPhonePreview() ? 'max-w-[430px] my-6 p-4 rejoy-phone-frame pb-4 relative overflow-hidden' : 'max-w-[430px] px-4 pt-4 pb-28')"
   >
     <!-- Top Bar -->
     <header class="mb-6">
@@ -22,29 +22,38 @@
         </a>
 
         <div class="flex flex-wrap items-center gap-2">
-          <!-- Desktop / Phone preview toggle (visible on lg screens 1024px+) -->
-          <div class="hidden lg:inline-flex items-center bg-white border-2 border-mist rounded-full p-0.5" role="group" aria-label="Preview layout">
+          <!-- Desktop / Phone preview toggle (visible on md+ screens) -->
+          <div class="hidden md:inline-flex items-center bg-white border-2 border-mist rounded-full p-0.5" role="group" aria-label="Preview layout">
             <button
               type="button"
-              @click="setPreviewMode('desktop')"
-              :aria-pressed="previewMode === 'desktop'"
+              @click="setLayoutPreference('desktop')"
+              :aria-pressed="effectiveLayout() === 'desktop'"
               class="min-h-[38px] px-3 rounded-full text-caption font-semibold inline-flex items-center gap-1.5 transition-colors"
-              :class="previewMode === 'desktop' ? 'bg-ink text-oat on-ink' : 'text-slate'"
+              :class="effectiveLayout() === 'desktop' ? 'bg-ink text-oat on-ink' : 'text-slate'"
             >
               <svg class="w-3.5 h-3.5" aria-hidden="true"><use href="#i-monitor"/></svg>
               <span>Desktop</span>
             </button>
             <button
               type="button"
-              @click="setPreviewMode('phone')"
-              :aria-pressed="previewMode === 'phone'"
+              @click="setLayoutPreference('phone')"
+              :aria-pressed="effectiveLayout() === 'phone'"
               class="min-h-[38px] px-3 rounded-full text-caption font-semibold inline-flex items-center gap-1.5 transition-colors"
-              :class="previewMode === 'phone' ? 'bg-ink text-oat on-ink' : 'text-slate'"
+              :class="effectiveLayout() === 'phone' ? 'bg-ink text-oat on-ink' : 'text-slate'"
             >
               <svg class="w-3.5 h-3.5" aria-hidden="true"><use href="#i-smartphone"/></svg>
               <span>Phone</span>
             </button>
           </div>
+
+          <button
+            type="button"
+            @click="settingsOpen = true"
+            class="btn btn--soft min-h-[40px] px-3 text-caption"
+          >
+            <svg class="w-3.5 h-3.5" aria-hidden="true"><use href="#i-settings"/></svg>
+            <span>Settings</span>
+          </button>
 
           {% if demo_mode %}
           <span class="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full bg-white border-2 border-mist text-caption text-slate">
@@ -124,10 +133,10 @@
       </div>
     </header>
 
-    <!-- Main Layout Grid (12 cols on Desktop mode, single col on Mobile/Phone mode) -->
-    <div :class="isDesktopLayout() ? 'grid grid-cols-12 gap-6 items-start' : ''">
-      <!-- DESKTOP LEFT SIDEBAR (5 cols, visible only in Desktop layout) -->
-      <aside x-show="isDesktopLayout()" x-cloak class="col-span-5 space-y-5 sticky top-5" aria-label="Recovery summary">
+    <!-- Main Layout Grid (12 cols on wide Desktop mode, single col on Mobile/Phone mode) -->
+    <div :class="isWideGrid() ? 'grid grid-cols-12 gap-6 items-start' : 'space-y-5'">
+      <!-- DESKTOP LEFT SIDEBAR (5 cols on wide grid, full width stacked on narrow Desktop choice) -->
+      <aside x-show="isDesktopLayout()" x-cloak :class="isWideGrid() ? 'col-span-5 space-y-5 sticky top-5' : 'space-y-5'" aria-label="Recovery summary">
         <div class="bg-white rounded-lg p-5 relative overflow-hidden space-y-4">
           <!-- Soft Rejoy decorative blob behind corner (strictly non-clinical, muted tint) -->
           <span
@@ -266,8 +275,8 @@
         {% endif %}
       </aside>
 
-      <!-- MAIN / RIGHT WORKSPACE (7 cols on Desktop, full width on Mobile) -->
-      <div :class="isDesktopLayout() ? 'col-span-7 space-y-5 min-w-0' : 'space-y-5'">
+      <!-- MAIN / RIGHT WORKSPACE (7 cols on wide Desktop, full width otherwise) -->
+      <div :class="isWideGrid() ? 'col-span-7 space-y-5 min-w-0' : 'space-y-5'">
         <!-- Desktop Tab Navigation Bar -->
         <nav
           x-show="isDesktopLayout()"
@@ -890,11 +899,12 @@
     </button>
   </div>
 
-  <!-- Fixed Mobile Bottom Tab Bar (for mobile viewports < 1024px) -->
+  <!-- Fixed Mobile Bottom Tab Bar (when in Phone mode on narrow viewports < 768px) -->
   <nav
-    x-show="!isDesktopView"
+    x-show="showFixedMobileTabBar()"
+    x-cloak
     aria-label="Main"
-    class="fixed bottom-0 inset-x-0 z-30 bg-oat border-t-2 border-mist lg:hidden"
+    class="fixed bottom-0 inset-x-0 z-30 bg-oat border-t-2 border-mist"
     style="padding-bottom: env(safe-area-inset-bottom, 0px);"
   >
     <div class="max-w-[430px] mx-auto h-16 px-3 grid grid-cols-3 items-center gap-2">
@@ -979,6 +989,80 @@
           <button type="button" @click="openLogForSession(detailSession)" class="btn btn--primary w-full">Log for this day</button>
         </div>
       </template>
+    </div>
+  </div>
+
+  <!-- Patient Settings Sheet / Modal -->
+  <div
+    x-show="settingsOpen"
+    x-cloak
+    @keydown.escape.window="settingsOpen = false"
+    class="fixed inset-0 z-50 flex items-end md:items-center justify-center bg-ink/60 anim-fade"
+    role="dialog"
+    aria-modal="true"
+    aria-labelledby="settings-sheet-title"
+  >
+    <div class="w-full max-w-[460px] bg-oat rounded-t-xl md:rounded-xl p-5 space-y-5 max-h-[85vh] overflow-y-auto anim-slide" @click.outside="settingsOpen = false">
+      <div class="w-10 h-1 bg-mist rounded-full mx-auto md:hidden" aria-hidden="true"></div>
+      <div class="flex items-start justify-between gap-2">
+        <div>
+          <p class="text-caption text-slate" x-text="`${data.patient.name} · Patient settings`"></p>
+          <h2 id="settings-sheet-title" class="font-display font-semibold text-h2 text-ink">Settings</h2>
+        </div>
+        <button type="button" @click="settingsOpen = false" aria-label="Close settings" class="w-12 h-12 rounded-full bg-white flex items-center justify-center text-ink">
+          <svg class="w-5 h-5" aria-hidden="true"><use href="#i-x"/></svg>
+        </button>
+      </div>
+
+      <!-- Display Layout Option (Auto | Desktop version | Phone version) -->
+      <fieldset class="border-0 p-0 m-0 space-y-2.5">
+        <legend class="block text-small font-semibold text-ink">Display version</legend>
+        <p class="text-caption text-slate">Choose how Rejoy arranges your plan and log on this device.</p>
+        <div class="space-y-2" role="radiogroup" aria-label="Display version">
+          <template x-for="opt in layoutOptions" :key="opt.value">
+            <button
+              type="button"
+              role="radio"
+              :aria-checked="layoutPreference === opt.value"
+              @click="setLayoutPreference(opt.value)"
+              class="w-full min-h-[64px] p-3 rounded-md border-2 text-left flex items-center justify-between gap-3 transition-transform active:scale-[0.98]"
+              :class="layoutPreference === opt.value ? 'bg-ink text-oat border-ink on-ink' : 'bg-white text-ink border-mist hover:border-ink'"
+            >
+              <span class="flex items-center gap-3">
+                <span
+                  class="w-10 h-10 rejoy-pebble flex items-center justify-center flex-none"
+                  :class="layoutPreference === opt.value ? 'bg-oat text-ink' : opt.tint"
+                  aria-hidden="true"
+                >
+                  <svg class="w-4 h-4"><use :href="`#i-${opt.icon}`"/></svg>
+                </span>
+                <span>
+                  <span class="block text-small font-semibold" x-text="opt.label"></span>
+                  <span class="block text-caption" :class="layoutPreference === opt.value ? 'text-oat/80' : 'text-slate'" x-text="opt.desc"></span>
+                </span>
+              </span>
+              <svg x-show="layoutPreference === opt.value" class="w-5 h-5 text-oat flex-none" aria-hidden="true"><use href="#i-check"/></svg>
+            </button>
+          </template>
+        </div>
+      </fieldset>
+
+      <!-- Read-only Plan & Account Details -->
+      <div class="bg-white rounded-lg p-4 space-y-2">
+        <p class="text-small font-semibold text-ink">Care plan details</p>
+        <div class="text-small text-slate space-y-1">
+          <p>Clinician: <span class="text-ink font-medium">Dr. Rao</span></p>
+          <p>Appointment: <span class="text-ink font-medium" x-text="formatDayHeader(data.patient.appointment_date)"></span></p>
+        </div>
+        <p class="text-caption text-slate pt-1 border-t border-mist">
+          Treatment changes are made by your clinician.
+        </p>
+      </div>
+
+      <div class="flex gap-3">
+        <a href="/{% if not demo_mode %}?demo=0{% endif %}" class="btn btn--secondary flex-1">Switch user</a>
+        <button type="button" @click="settingsOpen = false" class="btn btn--primary flex-1">Done</button>
+      </div>
     </div>
   </div>
 
@@ -1067,9 +1151,8 @@
     return {
       data: initial,
       tab: 'plan',
-      previewMode: window.innerWidth >= 1024 ? 'desktop' : 'phone',
-      isDesktopViewport: window.innerWidth >= 1024,
-      isDesktopView: false,
+      layoutPreference: (initial.preferences && initial.preferences.layout) || 'auto',
+      windowWidth: window.innerWidth,
       loading: false,
       loadError: false,
       submitting: false,
@@ -1077,6 +1160,7 @@
       formError: '',
       logResult: null,
       detailSession: null,
+      settingsOpen: false,
       demoSheetOpen: false,
       resetConfirmOpen: false,
       scenarioStatus: '',
@@ -1084,6 +1168,11 @@
       toastTimer: null,
       clarifDrafts: {},
       clockDraft: initial.sim_now.slice(0, 16),
+      layoutOptions: [
+        { value: 'desktop', label: 'Desktop version', desc: 'Sidebar summary, weekly rhythm, and top tabs', icon: 'monitor', tint: 'bg-leaf-soft text-leaf-ink' },
+        { value: 'phone', label: 'Phone version', desc: 'Compact 430px view with bottom tab bar', icon: 'smartphone', tint: 'bg-sky-soft text-sky-ink' },
+        { value: 'auto', label: 'Auto (fit screen)', desc: 'Desktop on wide screens, Phone on small screens', icon: 'settings', tint: 'bg-sun-soft text-sun-ink' }
+      ],
       completionOptions: [
         { value: 'completed', label: 'Completed' },
         { value: 'partial', label: 'Part of it' },
@@ -1111,18 +1200,40 @@
         window.addEventListener('resize', () => this.syncViewport());
       },
       syncViewport() {
-        this.isDesktopViewport = window.innerWidth >= 1024;
-        this.isDesktopView = this.isDesktopViewport && this.previewMode === 'desktop';
+        this.windowWidth = window.innerWidth;
       },
-      setPreviewMode(mode) {
-        this.previewMode = mode;
-        this.syncViewport();
+      effectiveLayout() {
+        if (this.layoutPreference === 'desktop' || this.layoutPreference === 'phone') {
+          return this.layoutPreference;
+        }
+        return this.windowWidth >= 1024 ? 'desktop' : 'phone';
+      },
+      async setLayoutPreference(mode) {
+        this.layoutPreference = mode;
+        try {
+          const res = await fetch(`/api/patients/${this.data.patient.id}/settings`, {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({ layout: mode })
+          });
+          if (res.ok) {
+            const d = await res.json();
+            if (this.data.preferences) this.data.preferences.layout = d.layout;
+            this.showToast(d.toast || 'Settings saved.');
+          }
+        } catch (e) {}
       },
       isDesktopLayout() {
-        return this.isDesktopViewport && this.previewMode === 'desktop';
+        return this.effectiveLayout() === 'desktop';
+      },
+      isWideGrid() {
+        return this.isDesktopLayout() && this.windowWidth >= 768;
       },
       isDesktopPhonePreview() {
-        return this.isDesktopViewport && this.previewMode === 'phone';
+        return this.effectiveLayout() === 'phone' && this.windowWidth >= 768;
+      },
+      showFixedMobileTabBar() {
+        return this.effectiveLayout() === 'phone' && this.windowWidth < 768;
       },
       resetFormDefaults() {
         const todayStr = this.data.sim_now.slice(0, 10);
@@ -1191,6 +1302,9 @@
           const res = await fetch(`/api/patients/${this.data.patient.id}/week`);
           if (!res.ok) throw new Error('Failed');
           this.data = await res.json();
+          if (this.data.preferences && this.data.preferences.layout) {
+            this.layoutPreference = this.data.preferences.layout;
+          }
         } catch (e) {
           this.loadError = true;
         } finally {

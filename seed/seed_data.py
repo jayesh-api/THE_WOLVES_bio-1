@@ -19,6 +19,7 @@ from app.models import (
     PatientReport,
     PlannedSession,
     SessionRecord,
+    Setting,
     UploadLog,
     User,
 )
@@ -178,6 +179,7 @@ def reset_demo_data(db: Session) -> None:
     ):
         db.execute(delete(model))
 
+    db.execute(delete(Setting).where(Setting.key.like("patient_layout:%")))
     set_sim_now(db, DEFAULT_SIM_NOW)
     db.commit()
     ensure_seeded(db)
